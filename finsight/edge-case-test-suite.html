@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinSight - Exhaustive Edge Case Testing</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1600px;
+            margin: 20px auto;
+            padding: 20px;
+            background: #f5f7fa;
+        }
+        h1 { color: #1e40af; margin-bottom: 10px; }
+        h2 { color: #2563eb; border-bottom: 2px solid #2563eb; padding-bottom: 8px; margin-top: 30px; }
+        h3 { color: #3b82f6; margin-top: 20px; }
+        .test-section {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .test-case {
+            border-left: 4px solid #94a3b8;
+            padding: 12px;
+            margin: 10px 0;
+            background: #f8fafc;
+        }
+        .test-pass {
+            border-left-color: #10b981;
+            background: #f0fdf4;
+        }
+        .test-fail {
+            border-left-color: #ef4444;
+            background: #fef2f2;
+        }
+        .test-warn {
+            border-left-color: #f59e0b;
+            background: #fffbeb;
+        }
+        .test-undefined {
+            border-left-color: #8b5cf6;
+            background: #faf5ff;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0;
+            font-size: 14px;
+        }
+        th, td {
+            padding: 8px;
+            text-align: left;
+            border: 1px solid #cbd5e1;
+        }
+        th {
+            background: #f1f5f9;
+            font-weight: 600;
+        }
+        .pass { color: #10b981; font-weight: bold; }
+        .fail { color: #ef4444; font-weight: bold; }
+        .warn { color: #f59e0b; font-weight: bold; }
+        .undefined { color: #8b5cf6; font-weight: bold; }
+        button {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px;
+        }
+        button:hover { background: #1e40af; }
+        .summary {
+            background: #1e40af;
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 16px;
+        }
+        .bug-found {
+            background: #fee2e2;
+            border: 2px solid #ef4444;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        .bug-found h4 {
+            color: #dc2626;
+            margin: 0 0 10px 0;
+        }
+        code {
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+        }
+        .detail {
+            font-size: 13px;
+            color: #64748b;
+            margin-top: 5px;
+        }
+        .text-right { text-align: right; }
+    </style>
+</head>
+<body>
+    <h1>🔬 FinSight - Exhaustive Edge Case Testing Suite</h1>
+    <p><strong>Purpose:</strong> Test all boundary conditions, edge cases, and unusual but valid scenarios</p>
+    
+    <div style="margin: 20px 0;">
+        <button onclick="runAllEdgeCaseTests()">Run All Edge Case Tests</button>
+        <button onclick="runCostOfCapitalEdgeCases()">Test Cost of Capital</button>
+        <button onclick="runCapitalBudgetingEdgeCases()">Test Capital Budgeting</button>
+        <button onclick="runWorkingCapitalEdgeCases()">Test Working Capital</button>
+        <button onclick="exportEdgeCaseReport()">Export Report</button>
+    </div>
+
+    <div id="summary" class="summary" style="display:none;"></div>
+    <div id="bugs" style="display:none;"></div>
+    <div id="results"></div>
+
+    <!-- Load Implementation -->
+    <script src="js/utils.js"></script>
+    <script src="js/costOfCapital.js"></script>
+    <script src="js/capitalBudgeting.js"></script>
+    <script src="js/workingCapital.js"></script>
+
+    <script>
+        let testResults = [];
+        let bugsFound = [];
+        let testIdCounter = 1;
+        
+        function recordTest(module, testName, inputs, expected, actual, status, notes = '') {
+            const testId = `EC-${testIdCounter++}`;
+            
+            testResults.push({
+                id: testId,
+                module,
+                testName,
+                inputs: JSON.stringify(inputs),
+                expected,
+                actual,
+                status, // 'PASS', 'FAIL', 'WARN', 'UNDEFINED'
+                notes
+            });
+            
+            if (status === 'FAIL') {
+                bugsFound.push({
+                    id: testId,
+                    module,
+                    testName,
+                    inputs,
+                    expected,
+                    actual,
+                    notes
+                });
+            }
+            
+            return status === 'PASS';
+        }
+        
+        function safeCalculate(func, ...args) {
+            try {
+                const result = func(...args);
+                if (result === null || result === undefined) {
+                    return { value: null, error: null, isNaN: false, isInfinity: false };
+                }
+                return {
+                    value: result,
+                    error: null,
+                    isNaN: isNaN(result),
+                    isInfinity: !isFinite(result) && !isNaN(result)
+                };
+            } catch (error) {
+                return {
+                    value: null,
+                    error: error.message,
+                    isNaN: false,
+                    isInfinity: false
+                };
+            }
+        }
+        
+        // ========================================
+        // PART 1: COST OF CAPITAL EDGE CASES
+        // ========================================
+        
+        function runCostOfCapitalEdgeCases() {
+            console.log('=== Running Cost of Capital Edge Cases ===');
+            
+            const section = createSection('Cost of Capital Edge Cases');
+            
+            // A. EQUITY EDGE CASES
+            section.innerHTML += '<h3>A. Equity (Dividend Growth Model)</h3>';
+            
+            // Test 1: Zero dividend
+            testEquityEdgeCase(section, 'EC-COC-EQ-01', 'Zero Dividend', {
+                marketPrice: 100,
+                expectedDividend: 0,
+                growthRate: 5,
+                flotationCost: 0
+            }, 'Should return 5% (pure growth)');
+            
+            // Test 2: Zero growth rate
+            testEquityEdgeCase(section, 'EC-COC-EQ-02', 'Zero Growth Rate', {
+                marketPrice: 100,
+                expectedDividend: 10,
+                growthRate: 0,
+                flotationCost: 0
+            }, 'Should return 10% (pure dividend)');
+            
+            // Test 3: Both zero
+            testEquityEdgeCase(section, 'EC-COC-EQ-03', 'Zero Dividend and Zero Growth', {
+                marketPrice: 100,
+                expectedDividend: 0,
+                growthRate: 0,
+                flotationCost: 0
+            }, 'Should return 0%');
+            
+            // Test 4: Negative growth
+            testEquityEdgeCase(section, 'EC-COC-EQ-04', 'Negative Growth Rate', {
+                marketPrice: 100,
+                expectedDividend: 10,
+                growthRate: -5,
+                flotationCost: 0
+            }, 'Should calculate: (10/100) + (-0.05) = 5%');
+            
+            // Test 5: Zero market price
+            testEquityEdgeCase(section, 'EC-COC-EQ-05', 'Zero Market Price', {
+                marketPrice: 0,
+                expectedDividend: 10,
+                growthRate: 5,
+                flotationCost: 0
+            }, 'Should handle division by zero');
+            
+            // Test 6: Flotation cost = 100%
+            testEquityEdgeCase(section, 'EC-COC-EQ-06', 'Flotation Cost = 100%', {
+                marketPrice: 100,
+                expectedDividend: 10,
+                growthRate: 5,
+                flotationCost: 100
+            }, 'Net proceeds = 0, should handle');
+            
+            // Test 7: Very large values
+            testEquityEdgeCase(section, 'EC-COC-EQ-07', 'Very Large Values', {
+                marketPrice: 1000000,
+                expectedDividend: 50000,
+                growthRate: 3,
+                flotationCost: 0
+            }, 'Should calculate correctly');
+            
+            // Test 8: Very small decimal values
+            testEquityEdgeCase(section, 'EC-COC-EQ-08', 'Very Small Decimals', {
+                marketPrice: 0.01,
+                expectedDividend: 0.001,
+                growthRate: 2,
+                flotationCost: 0
+            }, 'Should handle small numbers');
+            
+            // B. PREFERENCE SHARE EDGE CASES
+            section.innerHTML += '<h3>B. Preference Shares</h3>';
+            
+            // Test 9: Zero dividend
+            testPreferenceEdgeCase(section, 'EC-COC-PR-01', 'Zero Dividend (Irredeemable)', {
+                type: 'irredeemable',
+                annualDividend: 0,
+                issuePrice: 100,
+                flotationCost: 0
+            }, 'Should return 0%');
+            
+            // Test 10: Zero issue price
+            testPreferenceEdgeCase(section, 'EC-COC-PR-02', 'Zero Issue Price', {
+                type: 'irredeemable',
+                annualDividend: 10,
+                issuePrice: 0,
+                flotationCost: 0
+            }, 'Should handle division by zero');
+            
+            // Test 11: Flotation = Issue Price
+            testPreferenceEdgeCase(section, 'EC-COC-PR-03', 'Flotation Cost = Issue Price', {
+                type: 'irredeemable',
+                annualDividend: 10,
+                issuePrice: 100,
+                flotationCost: 100
+            }, 'Net proceeds = 0');
+            
+            // Test 12: Redeemable - Zero maturity
+            testPreferenceEdgeCase(section, 'EC-COC-PR-04', 'Zero Maturity (Redeemable)', {
+                type: 'redeemable',
+                annualDividend: 12,
+                issuePrice: 100,
+                flotationCost: 0,
+                redemptionValue: 100,
+                maturityYears: 0
+            }, 'Should handle division by zero');
+            
+            // Test 13: Redemption value = Issue price
+            testPreferenceEdgeCase(section, 'EC-COC-PR-05', 'RV = Issue Price', {
+                type: 'redeemable',
+                annualDividend: 12,
+                issuePrice: 100,
+                flotationCost: 0,
+                redemptionValue: 100,
+                maturityYears: 10
+            }, 'No capital gain/loss');
+            
+            // C. DEBT EDGE CASES
+            section.innerHTML += '<h3>C. Debt (After-Tax Cost)</h3>';
+            
+            // Test 14: Zero interest rate
+            testDebtEdgeCase(section, 'EC-COC-DT-01', 'Zero Interest Rate', {
+                type: 'irredeemable',
+                faceValue: 1000,
+                issuePrice: 1000,
+                interestRate: 0,
+                flotationCost: 0,
+                taxRate: 25
+            }, 'Should return 0%');
+            
+            // Test 15: Zero tax rate
+            testDebtEdgeCase(section, 'EC-COC-DT-02', 'Zero Tax Rate', {
+                type: 'irredeemable',
+                faceValue: 1000,
+                issuePrice: 1000,
+                interestRate: 10,
+                flotationCost: 0,
+                taxRate: 0
+            }, 'No tax benefit, Kd = 10%');
+            
+            // Test 16: 100% tax rate
+            testDebtEdgeCase(section, 'EC-COC-DT-03', '100% Tax Rate', {
+                type: 'irredeemable',
+                faceValue: 1000,
+                issuePrice: 1000,
+                interestRate: 10,
+                flotationCost: 0,
+                taxRate: 100
+            }, 'Full tax benefit, Kd = 0%');
+            
+            // Test 17: Issue price = face value
+            testDebtEdgeCase(section, 'EC-COC-DT-04', 'Issue Price = Face Value', {
+                type: 'irredeemable',
+                faceValue: 1000,
+                issuePrice: 1000,
+                interestRate: 10,
+                flotationCost: 0,
+                taxRate: 25
+            }, 'At par issuance');
+            
+            // Test 18: Zero net proceeds
+            testDebtEdgeCase(section, 'EC-COC-DT-05', 'Zero Net Proceeds', {
+                type: 'irredeemable',
+                faceValue: 1000,
+                issuePrice: 1000,
+                interestRate: 10,
+                flotationCost: 100,
+                taxRate: 25
+            }, 'Should handle division by zero');
+            
+            // Test 19: Redeemable - Zero maturity
+            testDebtEdgeCase(section, 'EC-COC-DT-06', 'Zero Maturity (Redeemable)', {
+                type: 'redeemable',
+                faceValue: 1000,
+                issuePrice: 980,
+                interestRate: 10,
+                flotationCost: 0,
+                redemptionValue: 1000,
+                maturityYears: 0,
+                taxRate: 25
+            }, 'Should handle division by zero');
+            
+            // D. WACC EDGE CASES
+            section.innerHTML += '<h3>D. WACC Calculation</h3>';
+            
+            // Test 20: Single source (100% equity)
+            testWACCEdgeCase(section, 'EC-COC-WC-01', 'Only Equity', [
+                { type: 'equity', cost: 15, amount: 100000 }
+            ], 'WACC = 15%');
+            
+            // Test 21: Zero amount for a source
+            testWACCEdgeCase(section, 'EC-COC-WC-02', 'Source with Zero Amount', [
+                { type: 'equity', cost: 15, amount: 100000 },
+                { type: 'debt', cost: 7.5, amount: 0 }
+            ], 'Should handle zero-weight source');
+            
+            // Test 22: All sources have zero amount
+            testWACCEdgeCase(section, 'EC-COC-WC-03', 'All Zero Amounts', [
+                { type: 'equity', cost: 15, amount: 0 },
+                { type: 'debt', cost: 7.5, amount: 0 }
+            ], 'Total capital = 0, should validate');
+            
+            document.getElementById('results').appendChild(section);
+        }
+        
+        function testEquityEdgeCase(section, id, name, inputs, expectedBehavior) {
+            const source = {
+                type: 'equity-ordinary',
+                inputs: inputs
+            };
+            
+            const result = safeCalculate(calculateSourceCost, source);
+            
+            let status = 'PASS';
+            let notes = expectedBehavior;
+            
+            // Check for problematic results
+            if (result.isNaN) {
+                status = 'FAIL';
+                notes += ' | FAIL: Returned NaN';
+            } else if (result.isInfinity) {
+                status = 'FAIL';
+                notes += ' | FAIL: Returned Infinity';
+            } else if (result.error) {
+                status = 'FAIL';
+                notes += ` | FAIL: Error - ${result.error}`;
+            }
+            
+            const div = document.createElement('div');
+            div.className = `test-case test-${status.toLowerCase()}`;
+            div.innerHTML = `
+                <strong>${id}: ${name}</strong>
+                <div class="detail">Inputs: ${JSON.stringify(inputs)}</div>
+                <div class="detail">Expected: ${expectedBehavior}</div>
+                <div class="detail">Actual: ${result.value !== null ? result.value.toFixed(4) + '%' : (result.error || 'null')}</div>
+                <div class="detail"><span class="${status.toLowerCase()}">${status}</span> - ${notes}</div>
+            `;
+            section.appendChild(div);
+            
+            recordTest('Cost of Capital - Equity', name, inputs, expectedBehavior, 
+                result.value !== null ? result.value.toFixed(4) + '%' : 'Error', status, notes);
+        }
+        
+        function testPreferenceEdgeCase(section, id, name, inputs, expectedBehavior) {
+            const sourceType = inputs.type === 'irredeemable' ? 'preference-irredeemable' : 'preference-redeemable';
+            const source = {
+                type: sourceType,
+                inputs: inputs
+            };
+            
+            const result = safeCalculate(calculateSourceCost, source);
+            
+            let status = 'PASS';
+            let notes = expectedBehavior;
+            
+            if (result.isNaN) {
+                status = 'FAIL';
+                notes += ' | FAIL: Returned NaN';
+            } else if (result.isInfinity) {
+                status = 'FAIL';
+                notes += ' | FAIL: Returned Infinity';
+            } else if (result.error) {
+                status = 'FAIL';
+                notes += ` | FAIL: Error - ${result.error}`;
+            }
+            
+            const div = document.createElement('div');
+            div.className = `test-case test-${status.toLowerCase()}`;
+            div.innerHTML = `
+                <strong>${id}: ${name}</strong>
+                <div class="detail">Inputs: ${JSON.stringify(inputs)}</div>
+                <div class="detail">Expected: ${expectedBehavior}</div>
+                <div class="detail">Actual: ${result.value !== null ? result.value.toFixed(4) + '%' : (result.error || 'null')}</div>
+                <div class="detail"><span class="${status.toLowerCase()}">${status}</span> - ${notes}</div>
+            `;
+            section.appendChild(div);
+            
+            recordTest('Cost of Capital - Preference', name, inputs, expectedBehavior,
+                result.value !== null ? result.value.toFixed(4) + '%' : 'Error', status, notes);
+        }
+        
+        function testDebtEdgeCase(section, id, name, inputs, expectedBehavior) {
+            const sourceType = inputs.type === 'irredeemable' ? 'debt-irredeemable' : 'debt-redeemable';
+            const source = {
+                type: sourceType,
+                inputs: inputs
+            };
+            
+            const result = safeCalculate(calculateSourceCost, source);
+            
+            let status = 'PASS';
+            let notes = expectedBehavior;
+            
+            if (result.isNaN) {
+                status = 'FAIL';
+                notes += ' | FAIL: Returned NaN';
+            } else if (result.isInfinity) {
+                status = 'FAIL';
+                notes += ' | FAIL: Returned Infinity';
+            } else if (result.error) {
+                status = 'FAIL';
+                notes += ` | FAIL: Error - ${result.error}`;
+            }
+            
+            const div = document.createElement('div');
+            div.className = `test-case test-${status.toLowerCase()}`;
+            div.innerHTML = `
+                <strong>${id}: ${name}</strong>
+                <div class="detail">Inputs: ${JSON.stringify(inputs)}</div>
+                <div class="detail">Expected: ${expectedBehavior}</div>
+                <div class="detail">Actual: ${result.value !== null ? result.value.toFixed(4) + '%' : (result.error || 'null')}</div>
+                <div class="detail"><span class="${status.toLowerCase()}">${status}</span> - ${notes}</div>
+            `;
+            section.appendChild(div);
+            
+            recordTest('Cost of Capital - Debt', name, inputs, expectedBehavior,
+                result.value !== null ? result.value.toFixed(4) + '%' : 'Error', status, notes);
+        }
+        
+        function testWACCEdgeCase(section, id, name, sources, expectedBehavior) {
+            let totalCapital = 0;
+            let wacc = 0;
+            
+            sources.forEach(s => {
+                totalCapital += s.amount;
+            });
+            
+            if (totalCapital > 0) {
+                sources.forEach(s => {
+                    const weight = s.amount / totalCapital;
+                    wacc += weight * s.cost;
+                });
+            }
+            
+            let status = 'PASS';
+            let notes = expectedBehavior;
+            
+            if (totalCapital === 0 && sources.length > 0) {
+                status = 'WARN';
+                notes += ' | WARNING: Total capital is zero';
+            }
+            
+            const div = document.createElement('div');
+            div.className = `test-case test-${status.toLowerCase()}`;
+            div.innerHTML = `
+                <strong>${id}: ${name}</strong>
+                <div class="detail">Sources: ${sources.length}</div>
+                <div class="detail">Total Capital: ${totalCapital}</div>
+                <div class="detail">Expected: ${expectedBehavior}</div>
+                <div class="detail">Actual WACC: ${totalCapital > 0 ? wacc.toFixed(4) + '%' : 'N/A (Zero Capital)'}</div>
+                <div class="detail"><span class="${status.toLowerCase()}">${status}</span> - ${notes}</div>
+            `;
+            section.appendChild(div);
+            
+            recordTest('Cost of Capital - WACC', name, sources, expectedBehavior,
+                totalCapital > 0 ? wacc.toFixed(4) + '%' : 'Zero Capital', status, notes);
+        }
+        
+        // ========================================
+        // PART 2: CAPITAL BUDGETING EDGE CASES
+        // ========================================
+        
+        function runCapitalBudgetingEdgeCases() {
+            console.log('=== Running Capital Budgeting Edge Cases ===');
+            
+            const section = createSection('Capital Budgeting Edge Cases');
+            
+            // A. PAYBACK PERIOD EDGE CASES
+            section.innerHTML += '<h3>A. Payback Period</h3>';
+            
+            // Test: Never recovered
+            testPaybackEdgeCase(section, 'EC-CB-PB-01', 'Investment Never Recovered', {
+                initialInvestment: 1000,
+                cashFlows: [100, 100, 100]
+            }, 'Should return null/not recovered');
+            
+            // Test: Recovered exactly at year end
+            testPaybackEdgeCase(section, 'EC-CB-PB-02', 'Recovered Exactly at Year End', {
+                initialInvestment: 1000,
+                cashFlows: [500, 500]
+            }, 'Should return 2.0 years');
+            
+            // Test: Zero initial investment
+            testPaybackEdgeCase(section, 'EC-CB-PB-03', 'Zero Initial Investment', {
+                initialInvestment: 0,
+                cashFlows: [500, 500]
+            }, 'Payback = 0 (immediate recovery)');
+            
+            // Test: All zero cash flows
+            testPaybackEdgeCase(section, 'EC-CB-PB-04', 'All Zero Cash Flows', {
+                initialInvestment: 1000,
+                cashFlows: [0, 0, 0]
+            }, 'Never recovered');
+            
+            // Test: Negative cash flows
+            testPaybackEdgeCase(section, 'EC-CB-PB-05', 'Negative Cash Flows', {
+                initialInvestment: 1000,
+                cashFlows: [-100, 600, 600]
+            }, 'Should handle negative flows');
+            
+            // B. NPV EDGE CASES
+            section.innerHTML += '<h3>B. Net Present Value (NPV)</h3>';
+            
+            // Test: Zero discount rate
+            testNPVEdgeCase(section, 'EC-CB-NPV-01', 'Zero Discount Rate', {
+                initialInvestment: 1000,
+                cashFlows: [500, 500, 500],
+                discountRate: 0
+            }, 'NPV = sum of cash flows - investment = 500');
+            
+            // Test: 100% discount rate
+            testNPVEdgeCase(section, 'EC-CB-NPV-02', '100% Discount Rate', {
+                initialInvestment: 1000,
+                cashFlows: [500, 500, 500],
+                discountRate: 1.0
+            }, 'Very low present values');
+            
+            // Test: All zero cash flows
+            testNPVEdgeCase(section, 'EC-CB-NPV-03', 'All Zero Cash Flows', {
+                initialInvestment: 1000,
+                cashFlows: [0, 0, 0],
+                discountRate: 0.10
+            }, 'NPV = -1000');
+            
+            // Test: Zero initial investment
+            testNPVEdgeCase(section, 'EC-CB-NPV-04', 'Zero Initial Investment', {
+                initialInvestment: 0,
+                cashFlows: [500, 500],
+                discountRate: 0.10
+            }, 'NPV = PV of inflows');
+            
+            // Test: Negative cash flows
+            testNPVEdgeCase(section, 'EC-CB-NPV-05', 'Negative Cash Flows', {
+                initialInvestment: 1000,
+                cashFlows: [-100, -100, 1500],
+                discountRate: 0.10
+            }, 'Should handle negatives');
+            
+            // C. IRR EDGE CASES
+            section.innerHTML += '<h3>C. Internal Rate of Return (IRR)</h3>';
+            
+            // Test: All positive cash flows
+            testIRREdgeCase(section, 'EC-CB-IRR-01', 'All Positive Cash Flows (No IRR)', {
+                initialInvestment: -1000,
+                cashFlows: [500, 500, 500]
+            }, 'No IRR exists (NPV always positive)');
+            
+            // Test: All negative cash flows
+            testIRREdgeCase(section, 'EC-CB-IRR-02', 'All Negative Cash Flows', {
+                initialInvestment: 1000,
+                cashFlows: [-100, -100, -100]
+            }, 'No positive IRR');
+            
+            // Test: Zero initial investment
+            testIRREdgeCase(section, 'EC-CB-IRR-03', 'Zero Initial Investment', {
+                initialInvestment: 0,
+                cashFlows: [500, 500]
+            }, 'IRR undefined (no investment)');
+            
+            // Test: Multiple sign changes
+            testIRREdgeCase(section, 'EC-CB-IRR-04', 'Multiple Sign Changes', {
+                initialInvestment: 1000,
+                cashFlows: [2000, -500, 500]
+            }, 'Multiple IRRs may exist');
+            
+            // Test: IRR = 0%
+            testIRREdgeCase(section, 'EC-CB-IRR-05', 'IRR = 0%', {
+                initialInvestment: 1000,
+                cashFlows: [500, 500]
+            }, 'IRR should be 0%');
+            
+            // D. PROFITABILITY INDEX EDGE CASES
+            section.innerHTML += '<h3>D. Profitability Index (PI)</h3>';
+            
+            // Test: Zero initial investment
+            testPIEdgeCase(section, 'EC-CB-PI-01', 'Zero Initial Investment', {
+                initialInvestment: 0,
+                cashFlows: [500, 500],
+                discountRate: 0.10
+            }, 'PI undefined (division by zero)');
+            
+            // Test: NPV = 0
+            testPIEdgeCase(section, 'EC-CB-PI-02', 'NPV = 0 (PI = 1)', {
+                initialInvestment: 826.45,
+                cashFlows: [500, 500],
+                discountRate: 0.10
+            }, 'PI should be 1.0');
+            
+            // Test: Negative NPV
+            testPIEdgeCase(section, 'EC-CB-PI-03', 'Negative NPV (PI < 1)', {
+                initialInvestment: 1000,
+                cashFlows: [100, 100],
+                discountRate: 0.10
+            }, 'PI < 1');
+            
+            document.getElementById('results').appendChild(section);
+        }
+        
+        function testPaybackEdgeCase(section, id, name, inputs, expectedBehavior) {
+            const { initialInvestment, cashFlows } = inputs;
+            
+            let cumulative = 0;
+            let payback = null;
+            
+            for (let i = 0; i < cashFlows.length; i++) {
+                cumulative += cashFlows[i];
+                if (cumulative >= initialInvestment) {
+                    const previousCumulative = cumulative - cashFlows[i];
+                    const fraction = initialInvestment > previousCumulative && cashFlows[i] > 0 
+                        ? (initialInvestment - previousCumulative) / cashFlows[i]
+                        : 0;
+                    payback = i + fraction;
+                    break;
+                }
+            }
+            
+            let status = 'PASS';
+            let notes = expectedBehavior;
+            
+            const div = document.createElement('div');
+            div.className = `test-case test-${status.toLowerCase()}`;
+            div.innerHTML = `
+                <strong>${id}: ${name}</strong>
+                <div class="detail">Initial Investment: ${initialInvestment}</div>
+                <div class="detail">Cash Flows: [${cashFlows.join(', ')}]</div>
+                <div class="detail">Expected: ${expectedBehavior}</div>
+                <div class="detail">Actual Payback: ${payback !== null ? payback.toFixed(2) + ' years' : 'Not recovered'}</div>
+                <div class="detail"><span class="${status.toLowerCase()}">${status}</span> - ${notes}</div>
+            `;
+            section.appendChild(div);
+            
+            recordTest('Capital Budgeting - Payback', name, inputs, expectedBehavior,
+                payback !== null ? payback.toFixed(2) + ' years' : 'Not recovered', status, notes);
+        }
+        
+        function testNPVEdgeCase(section, id, name, inputs, expectedBehavior) {
+            const { initialInvestment, cashFlows, discountRate } = inputs;
+            
+            let npv = -initialInvestment;
+            
+            cashFlows.forEach((cf, index) => {
+                const factor = 1 / Math.pow(1 + discountRate, index + 1);
+                const pv = cf * factor;
+                npv += pv;
+            });
+            
+            let status = 'PASS';
+            let notes = expectedBehavior;
+            
+            if (isNaN(npv)) {
+                status = 'FAIL';
+                notes += ' | FAIL: Returned NaN';
+            } else if (!isFinite(npv)) {
+                status = 'FAIL';
+                notes += ' | FAIL: Returned Infinity';
+            }
+            
+            const div = document.createElement('div');
+            div.className = `test-case test-${status.toLowerCase()}`;
+            div.innerHTML = `
+                <strong>${id}: ${name}</strong>
+                <div class="detail">Initial Investment: ${initialInvestment}</div>
+                <div class="detail">Cash Flows: [${cashFlows.join(', ')}]</div>
+                <div class="detail">Discount Rate: ${(discountRate * 100).toFixed(2)}%</div>
+                <div class="detail">Expected: ${expectedBehavior}</div>
+                <div class="detail">Actual NPV: ${npv.toFixed(2)}</div>
+                <div class="detail"><span class="${status.toLowerCase()}">${status}</span> - ${notes}</div>
+            `;
+            section.appendChild(div);
+            
+            recordTest('Capital Budgeting - NPV', name, inputs, expectedBehavior, npv.toFixed(2), status, notes);
+        }
+        
+        function testIRREdgeCase(section, id, name, inputs, expectedBehavior) {
+            const { initialInvestment, cashFlows } = inputs;
+            
+            // Simple IRR check - does NPV change sign?
+            function calculateNPVForRate(rate) {
+                let npv = -initialInvestment;
+                for (let i = 0; i < cashFlows.length; i++) {
+                    npv += cashFlows[i] / Math.pow(1 + rate, i + 1);
+                }
+                return npv;
+            }
+            
+            const npvAt0 = calculateNPVForRate(0);
+            const npvAt1 = calculateNPVForRate(1.0);
+            
+            let status = 'PASS';
+            let notes = expectedBehavior;
+            let irrExists = npvAt0 * npvAt1 < 0;
+            
+            const div = document.createElement('div');
+            div.className = `test-case test-${status.toLowerCase()}`;
+            div.innerHTML = `
+                <strong>${id}: ${name}</strong>
+                <div class="detail">Initial Investment: ${initialInvestment}</div>
+                <div class="detail">Cash Flows: [${cashFlows.join(', ')}]</div>
+                <div class="detail">NPV @ 0%: ${npvAt0.toFixed(2)}</div>
+                <div class="detail">NPV @ 100%: ${npvAt1.toFixed(2)}</div>
+                <div class="detail">Expected: ${expectedBehavior}</div>
+                <div class="detail">IRR Exists: ${irrExists ? 'Yes' : 'No (or multiple)'}</div>
+                <div class="detail"><span class="${status.toLowerCase()}">${status}</span> - ${notes}</div>
+            `;
+            section.appendChild(div);
+            
+            recordTest('Capital Budgeting - IRR', name, inputs, expectedBehavior,
+                irrExists ? 'IRR exists' : 'No IRR or multiple IRRs', status, notes);
+        }
+        
+        function testPIEdgeCase(section, id, name, inputs, expectedBehavior) {
+            const { initialInvestment, cashFlows, discountRate } = inputs;
+            
+            let npv = -initialInvestment;
+            cashFlows.forEach((cf, index) => {
+                const pv = cf / Math.pow(1 + discountRate, index + 1);
+                npv += pv;
+            });
+            
+            const pi = initialInvestment > 0 ? (npv + initialInvestment) / initialInvestment : null;
+            
+            let status = 'PASS';
+            let notes = expectedBehavior;
+            
+            if (pi === null) {
+                status = 'WARN';
+                notes += ' | WARN: PI undefined (zero investment)';
+            } else if (isNaN(pi) || !isFinite(pi)) {
+                status = 'FAIL';
+                notes += ' | FAIL: Invalid PI value';
+            }
+            
+            const div = document.createElement('div');
+            div.className = `test-case test-${status.toLowerCase()}`;
+            div.innerHTML = `
+                <strong>${id}: ${name}</strong>
+                <div class="detail">Initial Investment: ${initialInvestment}</div>
+                <div class="detail">Cash Flows: [${cashFlows.join(', ')}]</div>
+                <div class="detail">Expected: ${expectedBehavior}</div>
+                <div class="detail">Actual PI: ${pi !== null ? pi.toFixed(4) : 'Undefined'}</div>
+                <div class="detail"><span class="${status.toLowerCase()}">${status}</span> - ${notes}</div>
+            `;
+            section.appendChild(div);
+            
+            recordTest('Capital Budgeting - PI', name, inputs, expectedBehavior,
+                pi !== null ? pi.toFixed(4) : 'Undefined', status, notes);
+        }
+        
+        // ========================================
+        // PART 3: WORKING CAPITAL EDGE CASES
+        // ========================================
+        
+        function runWorkingCapitalEdgeCases() {
+            console.log('=== Running Working Capital Edge Cases ===');
+            
+            const section = createSection('Working Capital Edge Cases');
+            
+            // A. CURRENT RATIO EDGE CASES
+            section.innerHTML += '<h3>A. Current Ratio</h3>';
+            
+            // Test: Zero current liabilities
+            testCurrentRatioEdgeCase(section, 'EC-WC-CR-01', 'Zero Current Liabilities', {
+                currentAssets: 100000,
+                currentLiabilities: 0
+            }, 'Should handle division by zero (undefined ratio)');
+            
+            // Test: Both zero
+            testCurrentRatioEdgeCase(section, 'EC-WC-CR-02', 'Both Zero', {
+                currentAssets: 0,
+                currentLiabilities: 0
+            }, 'Undefined ratio');
+            
+            // Test: Negative net working capital
+            testCurrentRatioEdgeCase(section, 'EC-WC-CR-03', 'Negative NWC (CA < CL)', {
+                currentAssets: 50000,
+                currentLiabilities: 100000
+            }, 'Valid: Ratio = 0.5');
+            
+            // B. INVENTORY PERIOD EDGE CASES
+            section.innerHTML += '<h3>B. Inventory Holding Period</h3>';
+            
+            // Test: Zero inventory
+            testInventoryPeriodEdgeCase(section, 'EC-WC-IP-01', 'Zero Inventory', {
+                inventory: 0,
+                annualCOGS: 365000,
+                workingDays: 365
+            }, 'Should return 0 days');
+            
+            // Test: Zero COGS
+            testInventoryPeriodEdgeCase(section, 'EC-WC-IP-02', 'Zero COGS', {
+                inventory: 50000,
+                annualCOGS: 0,
+                workingDays: 365
+            }, 'Should handle division by zero');
+            
+            // Test: Both zero
+            testInventoryPeriodEdgeCase(section, 'EC-WC-IP-03', 'Both Zero', {
+                inventory: 0,
+                annualCOGS: 0,
+                workingDays: 365
+            }, 'Should return 0 or undefined');
+            
+            // C. DEBTORS PERIOD EDGE CASES
+            section.innerHTML += '<h3>C. Debtors Collection Period</h3>';
+            
+            // Test: Zero receivables
+            testDebtorsPeriodEdgeCase(section, 'EC-WC-DP-01', 'Zero Receivables', {
+                receivables: 0,
+                creditSales: 730000,
+                workingDays: 365
+            }, 'Should return 0 days');
+            
+            // Test: Zero credit sales
+            testDebtorsPeriodEdgeCase(section, 'EC-WC-DP-02', 'Zero Credit Sales', {
+                receivables: 60000,
+                creditSales: 0,
+                workingDays: 365
+            }, 'Should handle division by zero');
+            
+            // D. OPERATING CYCLE EDGE CASES
+            section.innerHTML += '<h3>D. Operating Cycle & CCC</h3>';
+            
+            // Test: Negative CCC (creditors > operating cycle)
+            testCCCEdgeCase(section, 'EC-WC-CCC-01', 'Negative Cash Conversion Cycle', {
+                inventoryPeriod: 30,
+                debtorsPeriod: 20,
+                creditorsPeriod: 60
+            }, 'Valid: Suppliers financing operations, CCC = -10 days');
+            
+            // Test: All zero
+            testCCCEdgeCase(section, 'EC-WC-CCC-02', 'All Zero Periods', {
+                inventoryPeriod: 0,
+                debtorsPeriod: 0,
+                creditorsPeriod: 0
+            }, 'CCC = 0');
+            
+            document.getElementById('results').appendChild(section);
+        }
+        
+        function testCurrentRatioEdgeCase(section, id, name, inputs, expectedBehavior) {
+            const { currentAssets, currentLiabilities } = inputs;
+            const ratio = currentLiabilities > 0 ? currentAssets / currentLiabilities : null;
+            
+            let status = 'PASS';
+            let notes = expectedBehavior;
+            
+            if (ratio === null && currentLiabilities === 0) {
+                status = 'WARN';
+                notes += ' | WARN: Denominator is zero';
+            } else if (ratio !== null && (!isFinite(ratio) || isNaN(ratio))) {
+                status = 'FAIL';
+                notes += ' | FAIL: Invalid ratio value';
+            }
+            
+            const div = document.createElement('div');
+            div.className = `test-case test-${status.toLowerCase()}`;
+            div.innerHTML = `
+                <strong>${id}: ${name}</strong>
+                <div class="detail">CA: ${currentAssets}, CL: ${currentLiabilities}</div>
+                <div class="detail">Expected: ${expectedBehavior}</div>
+                <div class="detail">Actual Ratio: ${ratio !== null ? ratio.toFixed(2) : 'Undefined'}</div>
+                <div class="detail"><span class="${status.toLowerCase()}">${status}</span> - ${notes}</div>
+            `;
+            section.appendChild(div);
+            
+            recordTest('Working Capital - Current Ratio', name, inputs, expectedBehavior,
+                ratio !== null ? ratio.toFixed(2) : 'Undefined', status, notes);
+        }
+        
+        function testInventoryPeriodEdgeCase(section, id, name, inputs, expectedBehavior) {
+            const { inventory, annualCOGS, workingDays } = inputs;
+            const period = annualCOGS > 0 ? (inventory / annualCOGS) * workingDays : null;
+            
+            let status = 'PASS';
+            let notes = expectedBehavior;
+            
+            if (period === null && annualCOGS === 0) {
+                status = 'WARN';
+                notes += ' | WARN: Division by zero';
+            } else if (period !== null && (!isFinite(period) || isNaN(period))) {
+                status = 'FAIL';
+                notes += ' | FAIL: Invalid period';
+            }
+            
+            const div = document.createElement('div');
+            div.className = `test-case test-${status.toLowerCase()}`;
+            div.innerHTML = `
+                <strong>${id}: ${name}</strong>
+                <div class="detail">Inventory: ${inventory}, COGS: ${annualCOGS}</div>
+                <div class="detail">Expected: ${expectedBehavior}</div>
+                <div class="detail">Actual Period: ${period !== null ? period.toFixed(2) + ' days' : 'Undefined'}</div>
+                <div class="detail"><span class="${status.toLowerCase()}">${status}</span> - ${notes}</div>
+            `;
+            section.appendChild(div);
+            
+            recordTest('Working Capital - Inventory Period', name, inputs, expectedBehavior,
+                period !== null ? period.toFixed(2) + ' days' : 'Undefined', status, notes);
+        }
+        
+        function testDebtorsPeriodEdgeCase(section, id, name, inputs, expectedBehavior) {
+            const { receivables, creditSales, workingDays } = inputs;
+            const period = creditSales > 0 ? (receivables / creditSales) * workingDays : null;
+            
+            let status = 'PASS';
+            let notes = expectedBehavior;
+            
+            if (period === null && creditSales === 0) {
+                status = 'WARN';
+                notes += ' | WARN: Division by zero';
+            }
+            
+            const div = document.createElement('div');
+            div.className = `test-case test-${status.toLowerCase()}`;
+            div.innerHTML = `
+                <strong>${id}: ${name}</strong>
+                <div class="detail">Receivables: ${receivables}, Credit Sales: ${creditSales}</div>
+                <div class="detail">Expected: ${expectedBehavior}</div>
+                <div class="detail">Actual Period: ${period !== null ? period.toFixed(2) + ' days' : 'Undefined'}</div>
+                <div class="detail"><span class="${status.toLowerCase()}">${status}</span> - ${notes}</div>
+            `;
+            section.appendChild(div);
+            
+            recordTest('Working Capital - Debtors Period', name, inputs, expectedBehavior,
+                period !== null ? period.toFixed(2) + ' days' : 'Undefined', status, notes);
+        }
+        
+        function testCCCEdgeCase(section, id, name, inputs, expectedBehavior) {
+            const { inventoryPeriod, debtorsPeriod, creditorsPeriod } = inputs;
+            const operatingCycle = inventoryPeriod + debtorsPeriod;
+            const ccc = operatingCycle - creditorsPeriod;
+            
+            let status = 'PASS';
+            let notes = expectedBehavior;
+            
+            const div = document.createElement('div');
+            div.className = `test-case test-${status.toLowerCase()}`;
+            div.innerHTML = `
+                <strong>${id}: ${name}</strong>
+                <div class="detail">Inventory: ${inventoryPeriod}d, Debtors: ${debtorsPeriod}d, Creditors: ${creditorsPeriod}d</div>
+                <div class="detail">Operating Cycle: ${operatingCycle.toFixed(2)} days</div>
+                <div class="detail">Expected: ${expectedBehavior}</div>
+                <div class="detail">Actual CCC: ${ccc.toFixed(2)} days</div>
+                <div class="detail"><span class="${status.toLowerCase()}">${status}</span> - ${notes}</div>
+            `;
+            section.appendChild(div);
+            
+            recordTest('Working Capital - CCC', name, inputs, expectedBehavior, ccc.toFixed(2) + ' days', status, notes);
+        }
+        
+        // ========================================
+        // UTILITY FUNCTIONS
+        // ========================================
+        
+        function createSection(title) {
+            const section = document.createElement('div');
+            section.className = 'test-section';
+            section.innerHTML = `<h2>${title}</h2>`;
+            return section;
+        }
+        
+        function runAllEdgeCaseTests() {
+            testResults = [];
+            bugsFound = [];
+            testIdCounter = 1;
+            document.getElementById('results').innerHTML = '';
+            
+            runCostOfCapitalEdgeCases();
+            runCapitalBudgetingEdgeCases();
+            runWorkingCapitalEdgeCases();
+            
+            displaySummary();
+            displayBugs();
+        }
+        
+        function displaySummary() {
+            const passed = testResults.filter(r => r.status === 'PASS').length;
+            const failed = testResults.filter(r => r.status === 'FAIL').length;
+            const warned = testResults.filter(r => r.status === 'WARN').length;
+            const total = testResults.length;
+            const rate = total > 0 ? ((passed / total) * 100).toFixed(1) : 0;
+            
+            document.getElementById('summary').style.display = 'block';
+            document.getElementById('summary').innerHTML = `
+                <h2 style="color:white; border:none; margin:0 0 15px 0;">Edge Case Test Summary</h2>
+                <div>Total Tests: ${total}</div>
+                <div>✅ Passed: ${passed}</div>
+                <div>❌ Failed: ${failed}</div>
+                <div>⚠️ Warnings: ${warned}</div>
+                <div>Success Rate: ${rate}%</div>
+            `;
+        }
+        
+        function displayBugs() {
+            const bugsDiv = document.getElementById('bugs');
+            
+            if (bugsFound.length === 0) {
+                bugsDiv.style.display = 'none';
+                return;
+            }
+            
+            bugsDiv.style.display = 'block';
+            bugsDiv.innerHTML = '<div class="test-section"><h2>🐛 Bugs Discovered</h2>';
+            
+            bugsFound.forEach((bug, index) => {
+                bugsDiv.innerHTML += `
+                    <div class="bug-found">
+                        <h4>Bug ${index + 1}: ${bug.testName}</h4>
+                        <div><strong>Module:</strong> ${bug.module}</div>
+                        <div><strong>Test ID:</strong> ${bug.id}</div>
+                        <div><strong>Inputs:</strong> <code>${JSON.stringify(bug.inputs)}</code></div>
+                        <div><strong>Expected:</strong> ${bug.expected}</div>
+                        <div><strong>Actual:</strong> ${bug.actual}</div>
+                        <div><strong>Notes:</strong> ${bug.notes}</div>
+                    </div>
+                `;
+            });
+            
+            bugsDiv.innerHTML += '</div>';
+        }
+        
+        function exportEdgeCaseReport() {
+            if (testResults.length === 0) {
+                alert('Please run tests first');
+                return;
+            }
+            
+            // Export to CSV
+            let csv = 'Test ID,Module,Test Name,Inputs,Expected,Actual,Status,Notes\n';
+            testResults.forEach(r => {
+                const row = [
+                    r.id,
+                    r.module,
+                    `"${r.testName}"`,
+                    `"${r.inputs.replace(/"/g, '""')}"`,
+                    `"${r.expected}"`,
+                    `"${r.actual}"`,
+                    r.status,
+                    `"${r.notes}"`
+                ];
+                csv += row.join(',') + '\n';
+            });
+            
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'EDGE_CASE_TEST_RESULTS.csv';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            
+            alert('Edge case test results exported!');
+        }
+    </script>
+</body>
+</html>

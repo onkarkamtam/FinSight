@@ -1,0 +1,155 @@
+
+FINSIGHT MASTER COMPREHENSIVE TEST SUITE
+Execution Date: 2026-12-02T04:02:08.979Z
+
+SUMMARY
+========================================
+Total Tests: 66
+Passed: 20 (30.3%)
+Failed: 46 (69.7%)
+
+COVERAGE
+========================================
+✓ Cost of Capital - 30 tests covering:
+  - All 7 source types
+  - Division by zero scenarios
+  - Boundary conditions
+  - Zero/negative values
+  
+✓ WACC Calculation - 7 tests covering:
+  - Undefined source handling
+  - Weight calculation over total capital
+  - Zero-amount undefined sources
+  - Mixed valid/invalid scenarios
+  
+✓ Capital Budgeting - 20 tests covering:
+  - Payback Period
+  - ARR (both conventions)
+  - Discounted Payback
+  - NPV
+  - IRR edge cases
+  - PI including zero investment
+  
+✓ Working Capital - 5 tests covering:
+  - All metrics calculation
+  - Negative NWC
+  - Zero liabilities
+  - Combined inventory periods
+  - Negative CCC
+
+DETAILED RESULTS
+========================================
+✗ Ordinary Equity: Normal case with dividend growth
+  Error: Ordinary equity normal Expected 16.05, got 0
+✗ Ordinary Equity: Zero netProceeds → returns null
+  Error: Zero net proceeds should return null Expected null, got 0
+✓ Ordinary Equity: Zero dividend with zero growth → returns null (0/netProceeds)
+✗ Ordinary Equity: Zero dividend with positive growth → returns growth rate
+  Error: Zero dividend with growth Expected 8, got 0
+✗ Ordinary Equity: Normal dividend with zero growth
+  Error: Normal dividend zero growth Expected 10.53, got 0
+✗ Ordinary Equity: Negative growth rate
+  Error: Negative growth rate Expected 7.21, got 0
+✗ Ordinary Equity: Very high floatation cost (99%)
+  Error: Very high floatation cost Expected 1055, got 0
+✗ Retained Earnings: Normal case
+  Error: Retained earnings normal Expected 15.5, got 0
+✗ Retained Earnings: Zero market price → returns null
+  Error: Zero market price should return null Expected null, got 0
+✓ Retained Earnings: Zero dividend zero growth
+✗ Retained Earnings: Only growth rate
+  Error: Only growth rate Expected 7, got 0
+✗ Irredeemable Preference: Normal case
+  Error: Irredeemable preference normal Expected 12.63, got 0
+✗ Irredeemable Preference: Zero netProceeds → returns null
+  Error: Zero net proceeds should return null Expected null, got 0
+✓ Irredeemable Preference: Zero dividend
+✗ Irredeemable Preference: High floatation cost
+  Error: High floatation cost Expected 240, got 0
+✗ Redeemable Preference: Normal case
+  Error: Redeemable preference normal Expected 10.5, got 0
+✗ Redeemable Preference: Zero maturity years → returns null
+  Error: Zero maturity should return null Expected null, got 0
+✗ Redeemable Preference: Redemption < Issue (capital loss)
+  Error: Capital loss scenario Expected 9.73, got 0
+✗ Redeemable Preference: Zero netProceeds → returns null
+  Error: Zero net proceeds should return null Expected null, got 0
+✗ Irredeemable Debenture: Normal case
+  Error: Irredeemable debenture normal Expected 5.71, got 0
+✗ Irredeemable Debenture: Zero netProceeds → returns null
+  Error: Zero net proceeds should return null Expected null, got 0
+✗ Irredeemable Debenture: Zero tax rate
+  Error: Zero tax rate Expected 8.16, got 0
+✓ Irredeemable Debenture: 100% tax rate
+✗ Redeemable Debenture: Normal case
+  Error: Redeemable debenture normal Expected 6.7, got 0
+✗ Redeemable Debenture: Zero maturity years → returns null
+  Error: Zero maturity should return null Expected null, got 0
+✗ Redeemable Debenture: Redemption < Issue (capital loss)
+  Error: Capital loss scenario Expected 6.01, got 0
+✗ Redeemable Debenture: Zero netProceeds → returns null
+  Error: Zero net proceeds should return null Expected null, got 0
+✗ Bank Loan: Normal case
+  Error: Bank loan normal Expected 7, got 0
+✗ Bank Loan: Zero tax rate
+  Error: Zero tax rate Expected 10, got 0
+✓ Bank Loan: 100% tax rate
+✗ WACC: All sources have valid costs
+  Error: showError is not defined
+✗ WACC: One source with undefined cost and zero amount
+  Error: showError is not defined
+✗ WACC: One source with undefined cost and positive amount → WACC = null
+  Error: showError is not defined
+✗ WACC: All sources have undefined costs → WACC = null
+  Error: showError is not defined
+✗ WACC: Weights calculated over ALL capital including undefined sources
+  Error: showError is not defined
+✗ WACC: Mixed valid and undefined costs with positive amounts
+  Error: showError is not defined
+✗ WACC: Only zero-amount sources with undefined costs → WACC valid
+  Error: showError is not defined
+✗ Payback Period: Normal case
+  Error: Cannot read properties of undefined (reading 'length')
+✗ Payback Period: Never pays back
+  Error: Cannot read properties of undefined (reading 'length')
+✗ Payback Period: Pays back in first year
+  Error: Cannot read properties of undefined (reading 'length')
+✗ Payback Period: Zero initial investment
+  Error: Cannot read properties of undefined (reading 'length')
+✓ ARR: Initial investment convention
+✓ ARR: Average investment convention
+✗ ARR: Zero investment → returns null
+  Error: Zero investment should return null Expected null, got [object Object]
+✓ ARR: Zero profit
+✗ Discounted Payback: Normal case
+  Error: sandbox.calculateDiscountedPayback is not a function
+✗ Discounted Payback: Achieves payback
+  Error: sandbox.calculateDiscountedPayback is not a function
+✗ Discounted Payback: Zero discount rate
+  Error: sandbox.calculateDiscountedPayback is not a function
+✓ NPV: Positive NPV
+✓ NPV: Negative NPV
+✓ NPV: Zero discount rate
+✓ NPV: Zero initial investment
+✗ IRR: Normal case with positive IRR
+  Error: IRR value Expected 21.86, got 14.755287170410153
+✓ IRR: Negative cash flows only → no IRR
+✓ IRR: Zero initial investment and positive inflows
+✓ IRR: All zero cash flows
+✓ IRR: Exactly breaks even (IRR = 0)
+✓ PI: Positive NPV
+✓ PI: Negative NPV
+✓ PI: Zero NPV
+✓ PI: Zero initial investment → returns null
+✗ Working Capital: Normal case with all positive values
+  Error: showError is not defined
+✗ Working Capital: Zero current liabilities
+  Error: showError is not defined
+✗ Working Capital: Negative net working capital
+  Error: showError is not defined
+✗ Working Capital: Combined inventory period when no separate costs
+  Error: showError is not defined
+✗ Working Capital: Negative cash conversion cycle
+  Error: showError is not defined
+
+STATUS: SOME TESTS FAILED ✗

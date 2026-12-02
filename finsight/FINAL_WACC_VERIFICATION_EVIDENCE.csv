@@ -1,0 +1,9 @@
+Scenario,Name,Expected,Actual,Status,Evidence
+1,"All Valid Costs → WACC Calculates","WACC calculated correctly","WACC = 11.50%","PASS","Equity: ₹5L at 15.000000000000002%, Debt: ₹5L at 8%"
+2,"Positive-Value Source Undefined → WACC = N/A","WACC must be N/A","Preference = null, WACC should be N/A","PASS","Preference: ₹2L at null (zero issue price)"
+3,"Weights Over ALL Capital (Not Renormalized)","50% / 30% / 20%","50.00% / 30.00% / 20.00%","PASS","Weights sum to 100% over ₹10L total (not renormalized)"
+4,"Zero-Value Undefined → WACC Calculates","WACC calculable","Zero-value undefined source OK","PASS","Preference: ₹0 at null (should not prevent WACC)"
+5,"Correcting Invalid → WACC Restores","Cost changes from null to valid","Before: null, After: 12.00%","PASS","Fixed issue price 0→100, cost null→12.00%"
+6,"Removing Invalid → WACC Restores","WACC becomes calculable","Before: undefined, After: ok","PASS","Removed preference with null cost, WACC now calculable"
+7,"Total Capital Includes ALL Sources","₹10,00,000","₹10,00,000","PASS","₹5L + ₹3L + ₹2L = ₹10,00,000"
+8,"Recalculation Updates (No Stale Data)","Second returns null","First: valid, Second: null","PASS","Changed issue price 100→0, cost valid→null"

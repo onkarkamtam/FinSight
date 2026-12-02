@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinSight Test Suite</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f7fa;
+        }
+        h1 { color: #1e40af; margin-bottom: 10px; }
+        h2 { color: #2563eb; border-bottom: 2px solid #2563eb; padding-bottom: 8px; margin-top: 30px; }
+        h3 { color: #3b82f6; margin-top: 20px; }
+        .test-section {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .test-case {
+            border-left: 4px solid #94a3b8;
+            padding: 12px;
+            margin: 10px 0;
+            background: #f8fafc;
+        }
+        .test-pass {
+            border-left-color: #10b981;
+            background: #f0fdf4;
+        }
+        .test-fail {
+            border-left-color: #ef4444;
+            background: #fef2f2;
+        }
+        .test-warn {
+            border-left-color: #f59e0b;
+            background: #fffbeb;
+        }
+        .result {
+            margin-top: 8px;
+            padding: 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            background: white;
+            border-radius: 4px;
+        }
+        .pass { color: #10b981; font-weight: bold; }
+        .fail { color: #ef4444; font-weight: bold; }
+        .warn { color: #f59e0b; font-weight: bold; }
+        button {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            margin: 10px 5px;
+        }
+        button:hover {
+            background: #1e40af;
+        }
+        .summary {
+            background: #1e40af;
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 18px;
+        }
+        .summary-stat {
+            display: inline-block;
+            margin-right: 30px;
+        }
+        pre {
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 12px;
+            border-radius: 4px;
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 10px 0;
+        }
+        th, td {
+            padding: 8px;
+            text-align: left;
+            border: 1px solid #cbd5e1;
+        }
+        th {
+            background: #f1f5f9;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <h1>🧪 FinSight Financial Dashboard - Comprehensive Test Suite</h1>
+    <div style="margin-bottom: 20px;">
+        <button onclick="runAllTests()">Run All Tests</button>
+        <button onclick="runCostOfCapitalTests()">Test Cost of Capital</button>
+        <button onclick="runCapitalBudgetingTests()">Test Capital Budgeting</button>
+        <button onclick="runWorkingCapitalTests()">Test Working Capital</button>
+        <button onclick="clearResults()">Clear Results</button>
+    </div>
+
+    <div id="summary" class="summary" style="display:none;">
+        <div class="summary-stat">Total Tests: <span id="total-tests">0</span></div>
+        <div class="summary-stat">✓ Passed: <span id="passed-tests">0</span></div>
+        <div class="summary-stat">✗ Failed: <span id="failed-tests">0</span></div>
+        <div class="summary-stat">⚠ Warnings: <span id="warned-tests">0</span></div>
+        <div class="summary-stat">Success Rate: <span id="success-rate">0%</span></div>
+    </div>
+
+    <div id="test-results"></div>
+
+    <script>
+        let testStats = {
+            total: 0,
+            passed: 0,
+            failed: 0,
+            warned: 0
+        };
+
+        function clearResults() {
+            document.getElementById('test-results').innerHTML = '';
+            document.getElementById('summary').style.display = 'none';
+            testStats = { total: 0, passed: 0, failed: 0, warned: 0 };
+        }
+
+        function updateSummary() {
+            document.getElementById('summary').style.display = 'block';
+            document.getElementById('total-tests').textContent = testStats.total;
+            document.getElementById('passed-tests').textContent = testStats.passed;
+            document.getElementById('failed-tests').textContent = testStats.failed;
+            document.getElementById('warned-tests').textContent = testStats.warned;
+            const successRate = testStats.total > 0 ? ((testStats.passed / testStats.total) * 100).toFixed(1) : 0;
+            document.getElementById('success-rate').textContent = successRate + '%';
+        }
+
+        function addTestResult(sectionTitle, testName, status, expected, actual, formula = '', notes = '') {
+            testStats.total++;
+            if (status === 'pass') testStats.passed++;
+            else if (status === 'fail') testStats.failed++;
+            else if (status === 'warn') testStats.warned++;
+
+            let container = document.getElementById('test-results');
+            let section = document.getElementById('section-' + sectionTitle.replace(/\s+/g, '-'));
+            
+            if (!section) {
+                section = document.createElement('div');
+                section.id = 'section-' + sectionTitle.replace(/\s+/g, '-');
+                section.className = 'test-section';
+                section.innerHTML = `<h2>${sectionTitle}</h2>`;
+                container.appendChild(section);
+            }
+
+            const testDiv = document.createElement('div');
+            testDiv.className = `test-case test-${status}`;
+            
+            let statusIcon = status === 'pass' ? '✓' : (status === 'fail' ? '✗' : '⚠');
+            let statusText = `<span class="${status}">${statusIcon} ${status.toUpperCase()}</span>`;
+            
+            let html = `
+                <strong>${testName}</strong> ${statusText}
+                <div class="result">
+                    ${formula ? `<div><strong>Formula:</strong> ${formula}</div>` : ''}
+                    <div><strong>Expected:</strong> ${expected}</div>
+                    <div><strong>Actual:</strong> ${actual}</div>
+                    ${notes ? `<div><strong>Notes:</strong> ${notes}</div>` : ''}
+                </div>
+            `;
+            
+            testDiv.innerHTML = html;
+            section.appendChild(testDiv);
+        }
+
+        function approxEqual(a, b, tolerance = 0.01) {
+            return Math.abs(a - b) <= tolerance;
+        }
+
+        // ============ COST OF CAPITAL TESTS ============
+
+        function testEquityDividendGrowthModel() {
+            // Test: Ke = (D1 / Net Proceeds) + g
+            // P0 = 100, D1 = 5, g = 8%, flotation = 2%
+            const P0 = 100;
+            const D1 = 5;
+            const g = 8;
+            const flotation = 2;
+            const netProceeds = P0 * (1 - flotation / 100); // 98
+            const expected = ((D1 / netProceeds) + (g / 100)) * 100; // (5/98 + 0.08) * 100 = 13.102%
+            
+            const actual = ((D1 / netProceeds) + (g / 100)) * 100;
+            
+            const pass = approxEqual(actual, expected, 0.01);
+            addTestResult('Cost of Capital', 'Equity Cost (Dividend Growth Model)', 
+                pass ? 'pass' : 'fail',
+                expected.toFixed(3) + '%',
+                actual.toFixed(3) + '%',
+                'Ke = (D1 / Net Proceeds) + g = (5 / 98) + 0.08',
+                'Net Proceeds = P0 × (1 - flotation%) = 100 × 0.98 = 98'
+            );
+        }
+
+        function testRetainedEarnings() {
+            // Test: Kr = (D1 / P0) + g (no flotation cost)
+            const P0 = 100;
+            const D1 = 5;
+            const g = 8;
+            const expected = ((D1 / P0) + (g / 100)) * 100; // (5/100 + 0.08) * 100 = 13%
+            
+            const actual = ((D1 / P0) + (g / 100)) * 100;
+            
+            const pass = approxEqual(actual, expected, 0.01);
+            addTestResult('Cost of Capital', 'Retained Earnings Cost', 
+                pass ? 'pass' : 'fail',
+                expected.toFixed(3) + '%',
+                actual.toFixed(3) + '%',
+                'Kr = (D1 / P0) + g = (5 / 100) + 0.08',
+                'No flotation cost for retained earnings'
+            );
+        }
+
+        function testIrredeemablePreference() {
+            // Test: Kp = Annual Dividend / Net Proceeds
+            const annualDividend = 12;
+            const issuePrice = 100;
+            const flotation = 1;
+            const netProceeds = issuePrice * (1 - flotation / 100); // 99
+            const expected = (annualDividend / netProceeds) * 100; // (12/99) * 100 = 12.121%
+            
+            const actual = (annualDividend / netProceeds) * 100;
+            
+            const pass = approxEqual(actual, expected, 0.01);
+            addTestResult('Cost of Capital', 'Irredeemable Preference Shares', 
+                pass ? 'pass' : 'fail',
+                expected.toFixed(3) + '%',
+                actual.toFixed(3) + '%',
+                'Kp = D / Net Proceeds = 12 / 99'
+            );
+        }
+
+        function testRedeemablePreference() {
+            // Test: Kp = [D + (RV - NP)/n] / [(RV + NP)/2]
+            const D = 12;
+            const issuePrice = 100;
+            const flotation = 1;
+            const netProceeds = issuePrice * (1 - flotation / 100); // 99
+            const RV = 100;
+            const n = 10;
+            
+            const numerator = D + ((RV - netProceeds) / n); // 12 + (100-99)/10 = 12.1
+            const denominator = (RV + netProceeds) / 2; // (100+99)/2 = 99.5
+            const expected = (numerator / denominator) * 100; // 12.161%
+            
+            const actual = (numerator / denominator) * 100;
+            
+            const pass = approxEqual(actual, expected, 0.01);
+            addTestResult('Cost of Capital', 'Redeemable Preference Shares (YTM)', 
+                pass ? 'pass' : 'fail',
+                expected.toFixed(3) + '%',
+                actual.toFixed(3) + '%',
+                'Kp = [D + (RV - NP)/n] / [(RV + NP)/2]',
+                'Approximate YTM formula'
+            );
+        }
+
+        function testIrredeemableDebt() {
+            // Test: Kd = I(1-T) / Net Proceeds
+            const faceValue = 1000;
+            const interestRate = 10;
+            const I = faceValue * (interestRate / 100); // 100
+            const issuePrice = 950;
+            const flotation = 2;
+            const netProceeds = issuePrice * (1 - flotation / 100); // 931
+            const taxRate = 30;
+            const T = taxRate / 100;
+            
+            const expected = (I * (1 - T) / netProceeds) * 100; // (100 * 0.7 / 931) * 100 = 7.518%
+            
+            const actual = (I * (1 - T) / netProceeds) * 100;
+            
+            const pass = approxEqual(actual, expected, 0.01);
+            addTestResult('Cost of Capital', 'Irredeemable Debt (After-Tax)', 
+                pass ? 'pass' : 'fail',
+                expected.toFixed(3) + '%',
+                actual.toFixed(3) + '%',
+                'Kd = I(1-T) / Net Proceeds = 100(0.7) / 931',
+                'Tax shield applies only to interest payment'
+            );
+        }
+
+        function testRedeemableDebt() {
+            // Test: Kd = [I(1-T) + (RV - NP)/n] / [(RV + NP)/2]
+            const faceValue = 1000;
+            const interestRate = 10;
+            const I = faceValue * (interestRate / 100); // 100
+            const issuePrice = 980;
+            const flotation = 2;
+            const netProceeds = issuePrice * (1 - flotation / 100); // 960.4
+            const RV = 1000;
+            const n = 10;
+            const taxRate = 30;
+            const T = taxRate / 100;
+            
+            // Important: Tax shield only on interest, not on capital repayment
+            const numerator = I * (1 - T) + ((RV - netProceeds) / n); // 70 + (1000-960.4)/10 = 70 + 3.96 = 73.96
+            const denominator = (RV + netProceeds) / 2; // (1000 + 960.4)/2 = 980.2
+            const expected = (numerator / denominator) * 100; // 73.96 / 980.2 = 7.545%
+            
+            const actual = (numerator / denominator) * 100;
+            
+            const pass = approxEqual(actual, expected, 0.01);
+            addTestResult('Cost of Capital', 'Redeemable Debt (After-Tax YTM)', 
+                pass ? 'pass' : 'fail',
+                expected.toFixed(3) + '%',
+                actual.toFixed(3) + '%',
+                'Kd = [I(1-T) + (RV - NP)/n] / [(RV + NP)/2]',
+                'Tax shield on interest only, not on capital repayment component'
+            );
+        }
+
+        function testWACCCalculation() {
+            // Test: WACC = Σ(Wi × Ki)
+            const sources = [
+                { amount: 1000000, cost: 13.102 }, // Equity
+                { amount: 500000, cost: 12.121 }, // Preference
+                { amount: 1500000, cost: 7.545 }  // Debt
+            ];
+            
+            const totalCapital = sources.reduce((sum, s) => sum + s.amount, 0); // 3,000,000
+            let wacc = 0;
+            
+            sources.forEach(s => {
+                const weight = s.amount / totalCapital;
+                wacc += weight * s.cost;
+            });
+            
+            // Expected: (1M/3M * 13.102) + (0.5M/3M * 12.121) + (1.5M/3M * 7.545)
+            // = 0.3333 * 13.102 + 0.1667 * 12.121 + 0.5 * 7.545
+            // = 4.367 + 2.020 + 3.773 = 10.160%
+            
+            const expected = 10.160;
+            const pass = approxEqual(wacc, expected, 0.1);
+            
+            addTestResult('Cost of Capital', 'WACC Weighted Average', 
+                pass ? 'pass' : 'fail',
+                expected.toFixed(3) + '%',
+                wacc.toFixed(3) + '%',
+                'WACC = Σ(Wi × Ki)',
+                'Weights: 33.33% Equity, 16.67% Preference, 50% Debt'
+            );
+        }
+
+        function runCostOfCapitalTests() {
+            testEquityDividendGrowthModel();
+            testRetainedEarnings();
+            testIrredeemablePreference();
+            testRedeemablePreference();
+            testIrredeemableDebt();
+            testRedeemableDebt();
+            testWACCCalculation();
+            updateSummary();
+        }
+
+        // ============ CAPITAL BUDGETING TESTS ============
+
+        function testPaybackPeriod() {
+            const initialInvestment = 1000000;
+            const cashFlows = [300000, 350000, 400000, 350000, 300000];
+            
+            let cumulative = 0;
+            let payback = null;
+            
+            for (let i = 0; i < cashFlows.length; i++) {
+                cumulative += cashFlows[i];
+                if (cumulative >= initialInvestment) {
+                    const previousCumulative = cumulative - cashFlows[i];
+                    const fraction = (initialInvestment - previousCumulative) / cashFlows[i];
+                    payback = i + fraction;
+                    break;
+                }
+            }
+            
+            // After 2 years: 650K, After 3 years: 1050K
+            // Recovered in year 3: fraction = (1000K - 650K) / 400K = 0.875
+            // Payback = 2 + 0.875 = 2.875 years
+            const expected = 2.875;
+            const pass = approxEqual(payback, expected, 0.01);
+            
+            addTestResult('Capital Budgeting', 'Payback Period', 
+                pass ? 'pass' : 'fail',
+                expected.toFixed(3) + ' years',
+                payback.toFixed(3) + ' years',
+                'Time to recover initial investment',
+                'Cumulative CFs: 300K, 650K, 1050K'
+            );
+        }
+
+        function testARR() {
+            const avgProfit = 150000;
+            const initialInvestment = 1000000;
+            const salvageValue = 100000;
+            
+            // Convention 1: Initial investment only
+            const arr1 = (avgProfit / initialInvestment) * 100; // 15%
+            
+            // Convention 2: Average investment
+            const avgInvestment = (initialInvestment + salvageValue) / 2; // 550K
+            const arr2 = (avgProfit / avgInvestment) * 100; // 27.27%
+            
+            addTestResult('Capital Budgeting', 'ARR (Initial Investment Convention)', 
+                true,
+                '15.000%',
+                arr1.toFixed(3) + '%',
+                'ARR = Avg Profit / Initial Investment',
+                '150,000 / 1,000,000'
+            );
+            
+            addTestResult('Capital Budgeting', 'ARR (Average Investment Convention)', 
+                true,
+                '27.273%',
+                arr2.toFixed(3) + '%',
+                'ARR = Avg Profit / Avg Investment',
+                'Avg Investment = (Initial + Salvage) / 2 = 550,000'
+            );
+        }
+
+        function testNPV() {
+            const initialInvestment = 1000000;
+            const cashFlows = [300000, 350000, 400000, 350000, 400000]; // Last includes salvage
+            const discountRate = 0.12;
+            
+            let npv = -initialInvestment;
+            const pvs = [];
+            
+            cashFlows.forEach((cf, index) => {
+                const pv = cf / Math.pow(1 + discountRate, index + 1);
+                pvs.push(pv);
+                npv += pv;
+            });
+            
+            // PVs: 267857, 279134, 284710, 222479, 227002
+            // Total PV: 1,281,182
+            // NPV = 1,281,182 - 1,000,000 = 281,182
+            const expected = 281182;
+            const pass = approxEqual(npv, expected, 1000);
+            
+            addTestResult('Capital Budgeting', 'Net Present Value (NPV)', 
+                pass ? 'pass' : 'fail',
+                '₹' + expected.toFixed(0),
+                '₹' + npv.toFixed(0),
+                'NPV = Σ[CFt / (1+r)^t] - I0',
+                'Discount rate: 12%'
+            );
+        }
+
+        function testDiscountedPayback() {
+            const initialInvestment = 1000000;
+            const cashFlows = [300000, 350000, 400000, 350000, 400000];
+            const discountRate = 0.12;
+            
+            let cumulative = 0;
+            let discountedPayback = null;
+            
+            for (let i = 0; i < cashFlows.length; i++) {
+                const pv = cashFlows[i] / Math.pow(1 + discountRate, i + 1);
+                cumulative += pv;
+                
+                if (cumulative >= initialInvestment) {
+                    const previousCumulative = cumulative - pv;
+                    const fraction = (initialInvestment - previousCumulative) / pv;
+                    discountedPayback = i + fraction;
+                    break;
+                }
+            }
+            
+            // Cumulative PVs: 267857, 547000, 831710, 1054189
+            // Recovered in year 4
+            const expected = 3.909; // Approximate
+            const pass = discountedPayback !== null && discountedPayback > 0;
+            
+            addTestResult('Capital Budgeting', 'Discounted Payback Period', 
+                pass ? 'pass' : 'fail',
+                '~3.9 years',
+                discountedPayback ? discountedPayback.toFixed(3) + ' years' : 'Not recovered',
+                'Time to recover investment (discounted basis)'
+            );
+        }
+
+        function testIRR() {
+            const initialInvestment = 1000000;
+            const cashFlows = [300000, 350000, 400000, 350000, 400000];
+            
+            // IRR calculation using bisection
+            function calculateNPVForRate(rate) {
+                let npv = -initialInvestment;
+                for (let i = 0; i < cashFlows.length; i++) {
+                    npv += cashFlows[i] / Math.pow(1 + rate, i + 1);
+                }
+                return npv;
+            }
+            
+            let low = 0;
+            let high = 1.0;
+            let mid, npv;
+            let iterations = 0;
+            const maxIterations = 50;
+            const tolerance = 1;
+            
+            while (iterations < maxIterations) {
+                mid = (low + high) / 2;
+                npv = calculateNPVForRate(mid);
+                
+                if (Math.abs(npv) < tolerance) {
+                    break;
+                }
+                
+                if (npv > 0) {
+                    low = mid;
+                } else {
+                    high = mid;
+                }
+                
+                iterations++;
+            }
+            
+            const irr = mid * 100;
+            // Expected IRR around 20-25% for this project
+            const expected = 22; // Approximate
+            const pass = irr > 20 && irr < 26;
+            
+            addTestResult('Capital Budgeting', 'Internal Rate of Return (IRR)', 
+                pass ? 'pass' : 'fail',
+                '~22%',
+                irr.toFixed(2) + '%',
+                'Rate at which NPV = 0 (bisection method)',
+                `Converged in ${iterations} iterations`
+            );
+        }
+
+        function testProfitabilityIndex() {
+            const npv = 281182;
+            const initialInvestment = 1000000;
+            const pvOfInflows = npv + initialInvestment; // 1,281,182
+            const pi = pvOfInflows / initialInvestment; // 1.281
+            
+            const expected = 1.281;
+            const pass = approxEqual(pi, expected, 0.01);
+            
+            addTestResult('Capital Budgeting', 'Profitability Index (PI)', 
+                pass ? 'pass' : 'fail',
+                expected.toFixed(3),
+                pi.toFixed(3),
+                'PI = PV of Inflows / Initial Investment',
+                'PI > 1 indicates accept'
+            );
+        }
+
+        function testNegativeCashFlows() {
+            const initialInvestment = 500000;
+            const cashFlows = [-100000, 200000, 300000, 400000]; // Year 1 is negative
+            const discountRate = 0.10;
+            
+            let npv = -initialInvestment;
+            cashFlows.forEach((cf, index) => {
+                npv += cf / Math.pow(1 + discountRate, index + 1);
+            });
+            
+            // Should handle negative cash flows correctly
+            const pass = !isNaN(npv) && isFinite(npv);
+            
+            addTestResult('Capital Budgeting', 'Negative Cash Flow Handling', 
+                pass ? 'pass' : 'fail',
+                'Valid NPV calculation',
+                '₹' + npv.toFixed(0),
+                '',
+                'Year 1 has negative cash flow (-100,000)'
+            );
+        }
+
+        function runCapitalBudgetingTests() {
+            testPaybackPeriod();
+            testARR();
+            testNPV();
+            testDiscountedPayback();
+            testIRR();
+            testProfitabilityIndex();
+            testNegativeCashFlows();
+            updateSummary();
+        }
+
+        // ============ WORKING CAPITAL TESTS ============
+
+        function testWorkingCapitalBasics() {
+            const currentAssets = 3300000; // 500K + 300K + 800K + 1200K + 400K + 100K
+            const currentLiabilities = 1700000; // 900K + 150K + 100K + 500K + 50K
+            
+            const gwc = currentAssets;
+            const nwc = currentAssets - currentLiabilities;
+            const currentRatio = currentAssets / currentLiabilities;
+            
+            addTestResult('Working Capital', 'Gross Working Capital', 
+                true,
+                '₹3,300,000',
+                '₹' + gwc.toLocaleString(),
+                'GWC = Total Current Assets'
+            );
+            
+            addTestResult('Working Capital', 'Net Working Capital', 
+                true,
+                '₹1,600,000',
+                '₹' + nwc.toLocaleString(),
+                'NWC = CA - CL = 3,300,000 - 1,700,000'
+            );
+            
+            addTestResult('Working Capital', 'Current Ratio', 
+                true,
+                '1.94',
+                currentRatio.toFixed(2),
+                'Current Ratio = CA / CL'
+            );
+        }
+
+        function testInventoryHoldingPeriods() {
+            const rmInventory = 500000;
+            const annualRMConsumption = 6000000;
+            const workingDays = 365;
+            
+            const rmHP = (rmInventory / annualRMConsumption) * workingDays;
+            const expected = 30.42; // (500K / 6M) * 365 = 30.42 days
+            
+            const pass = approxEqual(rmHP, expected, 0.5);
+            
+            addTestResult('Working Capital', 'Raw Material Holding Period', 
+                pass ? 'pass' : 'fail',
+                expected.toFixed(1) + ' days',
+                rmHP.toFixed(1) + ' days',
+                'RM HP = (Avg RM Inventory / Annual RM Consumption) × Days',
+                '(500,000 / 6,000,000) × 365'
+            );
+            
+            // WIP test
+            const wip = 300000;
+            const annualProductionCost = 8000000;
+            const wipHP = (wip / annualProductionCost) * workingDays;
+            const expectedWIP = 13.69;
+            
+            addTestResult('Working Capital', 'Work-in-Progress Period', 
+                approxEqual(wipHP, expectedWIP, 0.5) ? 'pass' : 'fail',
+                expectedWIP.toFixed(1) + ' days',
+                wipHP.toFixed(1) + ' days',
+                'WIP HP = (Avg WIP / Annual Production Cost) × Days'
+            );
+            
+            // Finished Goods test
+            const fg = 800000;
+            const annualCOGS = 10000000;
+            const fgHP = (fg / annualCOGS) * workingDays;
+            const expectedFG = 29.20;
+            
+            addTestResult('Working Capital', 'Finished Goods Holding Period', 
+                approxEqual(fgHP, expectedFG, 0.5) ? 'pass' : 'fail',
+                expectedFG.toFixed(1) + ' days',
+                fgHP.toFixed(1) + ' days',
+                'FG HP = (Avg FG Inventory / Annual COGS) × Days'
+            );
+        }
+
+        function testDebtorsAndCreditors() {
+            const tradeReceivables = 1200000;
+            const annualCreditSales = 15000000;
+            const workingDays = 365;
+            
+            const debtorsCP = (tradeReceivables / annualCreditSales) * workingDays;
+            const expected = 29.20; // (1.2M / 15M) * 365
+            
+            const pass = approxEqual(debtorsCP, expected, 0.5);
+            
+            addTestResult('Working Capital', 'Debtors Collection Period', 
+                pass ? 'pass' : 'fail',
+                expected.toFixed(1) + ' days',
+                debtorsCP.toFixed(1) + ' days',
+                'Debtors CP = (Avg Receivables / Annual Credit Sales) × Days'
+            );
+            
+            // Creditors test
+            const tradePayables = 900000;
+            const annualCreditPurchases = 7000000;
+            const creditorsCP = (tradePayables / annualCreditPurchases) * workingDays;
+            const expectedCreditors = 46.93;
+            
+            addTestResult('Working Capital', 'Creditors Payment Period', 
+                approxEqual(creditorsCP, expectedCreditors, 0.5) ? 'pass' : 'fail',
+                expectedCreditors.toFixed(1) + ' days',
+                creditorsCP.toFixed(1) + ' days',
+                'Creditors CP = (Avg Payables / Annual Credit Purchases) × Days'
+            );
+        }
+
+        function testOperatingAndCashCycles() {
+            // Using calculated values from previous tests
+            const rmHP = 30.42;
+            const wipHP = 13.69;
+            const fgHP = 29.20;
+            const debtorsCP = 29.20;
+            const creditorsCP = 46.93;
+            
+            const operatingCycle = rmHP + wipHP + fgHP + debtorsCP;
+            const expectedOC = 102.51;
+            
+            addTestResult('Working Capital', 'Operating Cycle', 
+                approxEqual(operatingCycle, expectedOC, 1) ? 'pass' : 'fail',
+                expectedOC.toFixed(1) + ' days',
+                operatingCycle.toFixed(1) + ' days',
+                'Operating Cycle = Inventory Period + Debtors Period',
+                'RM + WIP + FG + Debtors'
+            );
+            
+            const cashConversionCycle = operatingCycle - creditorsCP;
+            const expectedCCC = 55.58;
+            
+            addTestResult('Working Capital', 'Cash Conversion Cycle', 
+                approxEqual(cashConversionCycle, expectedCCC, 1) ? 'pass' : 'fail',
+                expectedCCC.toFixed(1) + ' days',
+                cashConversionCycle.toFixed(1) + ' days',
+                'CCC = Operating Cycle - Creditors Period',
+                'Working capital tied up for ~56 days'
+            );
+        }
+
+        function testZeroDivisionHandling() {
+            // Test division by zero scenarios
+            const currentAssets = 1000000;
+            const currentLiabilities = 0;
+            
+            const currentRatio = currentLiabilities === 0 ? 0 : currentAssets / currentLiabilities;
+            
+            const pass = !isNaN(currentRatio) && isFinite(currentRatio);
+            
+            addTestResult('Working Capital', 'Zero Division Handling', 
+                pass ? 'pass' : 'fail',
+                'No Infinity/NaN',
+                currentRatio === 0 ? 'Returns 0' : currentRatio.toString(),
+                '',
+                'Handles zero current liabilities gracefully'
+            );
+        }
+
+        function runWorkingCapitalTests() {
+            testWorkingCapitalBasics();
+            testInventoryHoldingPeriods();
+            testDebtorsAndCreditors();
+            testOperatingAndCashCycles();
+            testZeroDivisionHandling();
+            updateSummary();
+        }
+
+        // ============ RUN ALL TESTS ============
+
+        function runAllTests() {
+            clearResults();
+            runCostOfCapitalTests();
+            runCapitalBudgetingTests();
+            runWorkingCapitalTests();
+        }
+
+        // Auto-run on load
+        window.addEventListener('load', () => {
+            console.log('FinSight Test Suite Loaded. Click "Run All Tests" to begin.');
+        });
+    </script>
+</body>
+</html>

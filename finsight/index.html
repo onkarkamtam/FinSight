@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinSight – Business Financial Dashboard</title>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+    
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="logo">FinSight</div>
+            <nav>
+                <button class="nav-item active" data-tab="tab-cost-capital">
+                    <i data-lucide="calculator"></i>
+                    <span>Cost of Capital & WACC</span>
+                </button>
+                <button class="nav-item" data-tab="tab-capital-budgeting">
+                    <i data-lucide="trending-up"></i>
+                    <span>Capital Budgeting</span>
+                </button>
+                <button class="nav-item" data-tab="tab-working-capital">
+                    <i data-lucide="wallet"></i>
+                    <span>Working Capital</span>
+                </button>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="app-header">
+                <h1>FinSight – Business Financial Dashboard</h1>
+                <p>Financial Planning, Investment Analysis & Working Capital Management</p>
+            </header>
+
+            <!-- TAB 1: Cost of Capital & WACC -->
+            <div id="tab-cost-capital" class="tab-panel active">
+                <div class="section">
+                    <div class="section-header">
+                        <h2>Cost of Capital & WACC Calculator</h2>
+                    </div>
+                    <p class="section-description">
+                        Calculate the Weighted Average Cost of Capital (WACC) by adding multiple financing sources 
+                        including equity, preference shares, and debt instruments.
+                    </p>
+
+                    <!-- Add Source Section -->
+                    <div class="input-group">
+                        <label>Select Financing Source</label>
+                        <div class="btn-group">
+                            <select id="source-type-select" class="form-select" style="max-width: 400px;">
+                                <option value="">-- Select Source Type --</option>
+                                <option value="equity-ordinary">Ordinary Equity Shares</option>
+                                <option value="equity-retained">Retained Earnings</option>
+                                <option value="preference-irredeemable">Irredeemable Preference Shares</option>
+                                <option value="preference-redeemable">Redeemable Preference Shares</option>
+                                <option value="debt-irredeemable">Irredeemable Debentures</option>
+                                <option value="debt-redeemable">Redeemable Debentures</option>
+                                <option value="debt-loan">Bank Loan</option>
+                            </select>
+                            <button id="add-source-btn" class="btn btn-primary">
+                                <i data-lucide="plus"></i> Add Source
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Sources Container -->
+                    <div id="sources-container"></div>
+
+                    <!-- Calculate Button -->
+                    <div class="btn-group mt-3">
+                        <button id="calculate-wacc-btn" class="btn btn-primary">
+                            <i data-lucide="calculator"></i> Calculate WACC
+                        </button>
+                        <button id="load-sample-wacc" class="btn btn-secondary">
+                            <i data-lucide="download"></i> Load Sample Data
+                        </button>
+                        <button id="reset-wacc" class="btn btn-secondary">
+                            <i data-lucide="refresh-cw"></i> Reset
+                        </button>
+                        <button id="export-wacc-csv" class="btn btn-secondary">
+                            <i data-lucide="file-text"></i> Export CSV
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Results Section -->
+                <div id="wacc-results" style="display: none;">
+                    <!-- KPI Cards -->
+                    <div class="kpi-grid">
+                        <div class="kpi-card">
+                            <div class="kpi-icon"><i data-lucide="dollar-sign"></i></div>
+                            <div class="kpi-content">
+                                <div class="kpi-label">Total Capital</div>
+                                <div class="kpi-value" id="total-capital-value">₹0.00</div>
+                            </div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-icon"><i data-lucide="trending-up"></i></div>
+                            <div class="kpi-content">
+                                <div class="kpi-label">Cost of Equity</div>
+                                <div class="kpi-value" id="cost-equity-value">0.00%</div>
+                            </div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-icon"><i data-lucide="percent"></i></div>
+                            <div class="kpi-content">
+                                <div class="kpi-label">Cost of Preference</div>
+                                <div class="kpi-value" id="cost-preference-value">0.00%</div>
+                            </div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-icon"><i data-lucide="credit-card"></i></div>
+                            <div class="kpi-content">
+                                <div class="kpi-label">After-tax Cost of Debt</div>
+                                <div class="kpi-value" id="cost-debt-value">0.00%</div>
+                            </div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-icon"><i data-lucide="target"></i></div>
+                            <div class="kpi-content">
+                                <div class="kpi-label">WACC</div>
+                                <div class="kpi-value" id="wacc-value" style="color: var(--primary-blue);">0.00%</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Detailed Table -->
+                    <div class="section">
+                        <h3 class="mb-2">WACC Calculation Details</h3>
+                        <div class="table-container">
+                            <table class="table">
+                                <thead>
+                                    <tr>
+                                        <th>Source Type</th>
+                                        <th class="text-right">Amount</th>
+                                        <th class="text-right">Cost (%)</th>
+                                        <th class="text-right">Weight (%)</th>
+                                        <th class="text-right">Weighted Cost (%)</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="wacc-table-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Chart -->
+                    <div class="section">
+                        <h3 class="mb-2">Capital Structure</h3>
+                        <div class="chart-container">
+                            <canvas id="capitalStructure"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: Capital Budgeting -->
+            <div id="tab-capital-budgeting" class="tab-panel">
+                <div class="section">
+                    <div class="section-header">
+                        <h2>Capital Budgeting Calculator</h2>
+                    </div>
+                    <p class="section-description">
+                        Evaluate investment projects using six capital budgeting methods: Payback Period, ARR, 
+                        Discounted Payback, NPV, IRR, and Profitability Index.
+                    </p>
+
+                    <!-- Project Inputs -->
+                    <div class="input-row">
+                        <div class="input-group">
+                            <label>Initial Investment (₹)</label>
+                            <input type="number" id="initial-investment" class="form-input" min="0" step="10000" placeholder="1000000">
+                        </div>
+                        <div class="input-group">
+                            <label>Project Duration (Years)</label>
+                            <input type="number" id="project-duration" class="form-input" min="1" max="20" value="5">
+                        </div>
+                        <div class="input-group">
+                            <label>Discount Rate (%)</label>
+                            <input type="number" id="discount-rate" class="form-input" min="0" max="100" step="0.1" placeholder="12">
+                        </div>
+                    </div>
+
+                    <div class="input-row">
+                        <div class="input-group">
+                            <label>Tax Rate (%)</label>
+                            <input type="number" id="tax-rate" class="form-input" min="0" max="100" step="0.1" placeholder="30">
+                        </div>
+                        <div class="input-group">
+                            <label>Salvage Value (₹)</label>
+                            <input type="number" id="salvage-value" class="form-input" min="0" step="10000" placeholder="100000">
+                        </div>
+                        <div class="input-group">
+                            <label>Average Annual Accounting Profit (₹)</label>
+                            <input type="number" id="avg-annual-profit" class="form-input" min="0" step="1000" placeholder="150000">
+                        </div>
+                    </div>
+
+                    <!-- ARR Convention -->
+                    <div class="input-group">
+                        <label>ARR Average Investment Convention</label>
+                        <div class="radio-group">
+                            <label>
+                                <input type="radio" name="arr-convention" value="initial" checked>
+                                Initial Investment
+                            </label>
+                            <label>
+                                <input type="radio" name="arr-convention" value="average">
+                                Average Investment (with Salvage)
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Feasibility Criteria -->
+                    <h3 class="mt-3 mb-2">Feasibility Criteria (Optional)</h3>
+                    <div class="input-row">
+                        <div class="input-group">
+                            <label>Maximum Acceptable Payback Period (Years)</label>
+                            <input type="number" id="max-acceptable-payback" class="form-input" min="0" step="0.1" placeholder="3">
+                        </div>
+                        <div class="input-group">
+                            <label>Minimum Acceptable ARR (%)</label>
+                            <input type="number" id="min-acceptable-arr" class="form-input" min="0" max="100" step="0.1" placeholder="15">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Cash Flow Inputs -->
+                <div class="section">
+                    <h3 class="mb-2">Yearly Cash Flows</h3>
+                    <p class="section-description">
+                        Enter cash inflows, operating expenses, and depreciation for each year. 
+                        Net cash flows will be calculated automatically.
+                    </p>
+                    <div id="cash-flow-inputs"></div>
+                </div>
+
+                <!-- Calculate Button -->
+                <div class="section">
+                    <div class="btn-group">
+                        <button id="calculate-cb-btn" class="btn btn-primary">
+                            <i data-lucide="calculator"></i> Calculate All Metrics
+                        </button>
+                        <button id="load-sample-cb" class="btn btn-secondary">
+                            <i data-lucide="download"></i> Load Sample Data
+                        </button>
+                        <button id="reset-cb" class="btn btn-secondary">
+                            <i data-lucide="refresh-cw"></i> Reset
+                        </button>
+                        <button id="export-cb-csv" class="btn btn-secondary">
+                            <i data-lucide="file-text"></i> Export CSV
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Results Section -->
+                <div id="cb-results" style="display: none;">
+                    <!-- KPI Cards -->
+                    <div class="kpi-grid">
+                        <div class="kpi-card">
+                            <div class="kpi-content" style="width: 100%;">
+                                <div class="kpi-label">Payback Period</div>
+                                <div style="display: flex; justify-content: space-between; align-items: center;">
+                                    <div class="kpi-value" id="payback-value">0.00 years</div>
+                                    <span class="badge" id="payback-badge">-</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-content" style="width: 100%;">
+                                <div class="kpi-label">Accounting Rate of Return (ARR)</div>
+                                <div style="display: flex; justify-content: space-between; align-items: center;">
+                                    <div class="kpi-value" id="arr-value">0.00%</div>
+                                    <span class="badge" id="arr-badge">-</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-content" style="width: 100%;">
+                                <div class="kpi-label">Discounted Payback Period</div>
+                                <div style="display: flex; justify-content: space-between; align-items: center;">
+                                    <div class="kpi-value" id="disc-payback-value">0.00 years</div>
+                                    <span class="badge" id="disc-payback-badge">-</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-content" style="width: 100%;">
+                                <div class="kpi-label">Net Present Value (NPV)</div>
+                                <div style="display: flex; justify-content: space-between; align-items: center;">
+                                    <div class="kpi-value" id="npv-value">₹0.00</div>
+                                    <span class="badge" id="npv-badge">-</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-content" style="width: 100%;">
+                                <div class="kpi-label">Internal Rate of Return (IRR)</div>
+                                <div style="display: flex; justify-content: space-between; align-items: center;">
+                                    <div class="kpi-value" id="irr-value">0.00%</div>
+                                    <span class="badge" id="irr-badge">-</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-content" style="width: 100%;">
+                                <div class="kpi-label">Profitability Index (PI)</div>
+                                <div style="display: flex; justify-content: space-between; align-items: center;">
+                                    <div class="kpi-value" id="pi-value">0.000</div>
+                                    <span class="badge" id="pi-badge">-</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Overall Recommendation -->
+                    <div id="overall-recommendation" class="recommendation-accept">
+                        <div id="overall-decision">PROJECT RECOMMENDATION</div>
+                        <div id="overall-reason">Calculate metrics to see recommendation</div>
+                        <div id="recommendation-conflicts" style="display: none;"></div>
+                    </div>
+
+                    <!-- Yearly Details Table -->
+                    <div class="section">
+                        <h3 class="mb-2">Yearly Cash Flow Analysis</h3>
+                        <div class="table-container">
+                            <table class="table">
+                                <thead>
+                                    <tr>
+                                        <th>Year</th>
+                                        <th class="text-right">Net Cash Flow</th>
+                                        <th class="text-right">Discount Factor</th>
+                                        <th class="text-right">Present Value</th>
+                                        <th class="text-right">Cumulative CF</th>
+                                        <th class="text-right">Cumulative Discounted CF</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="cb-table-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Charts -->
+                    <div class="chart-grid">
+                        <div class="section">
+                            <h3 class="mb-2">Annual Cash Flows</h3>
+                            <div class="chart-container">
+                                <canvas id="annualCashFlows"></canvas>
+                            </div>
+                        </div>
+                        <div class="section">
+                            <h3 class="mb-2">Cumulative Cash Flows</h3>
+                            <div class="chart-container">
+                                <canvas id="cumulativeCashFlows"></canvas>
+                            </div>
+                        </div>
+                        <div class="section">
+                            <h3 class="mb-2">Discounted Cash Flows</h3>
+                            <div class="chart-container">
+                                <canvas id="discountedCashFlows"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: Working Capital -->
+            <div id="tab-working-capital" class="tab-panel">
+                <div class="section">
+                    <div class="section-header">
+                        <h2>Working Capital Estimation</h2>
+                    </div>
+                    <p class="section-description">
+                        Calculate key working capital metrics including gross and net working capital, current ratio, 
+                        holding periods, and cash conversion cycle.
+                    </p>
+
+                    <div class="two-column">
+                        <!-- Current Assets -->
+                        <div>
+                            <h3 class="mb-2">Current Assets</h3>
+                            <div class="input-group">
+                                <label>Raw Material Inventory (₹)</label>
+                                <input type="number" id="rm-inventory" class="form-input" min="0" step="1000">
+                            </div>
+                            <div class="input-group">
+                                <label>Work-in-Progress (₹)</label>
+                                <input type="number" id="wip" class="form-input" min="0" step="1000">
+                            </div>
+                            <div class="input-group">
+                                <label>Finished Goods (₹)</label>
+                                <input type="number" id="finished-goods" class="form-input" min="0" step="1000">
+                            </div>
+                            <div class="input-group">
+                                <label>Trade Receivables (₹)</label>
+                                <input type="number" id="trade-receivables" class="form-input" min="0" step="1000">
+                            </div>
+                            <div class="input-group">
+                                <label>Cash and Bank Balance (₹)</label>
+                                <input type="number" id="cash" class="form-input" min="0" step="1000">
+                            </div>
+                            <div class="input-group">
+                                <label>Other Current Assets (₹)</label>
+                                <input type="number" id="other-ca" class="form-input" min="0" step="1000">
+                            </div>
+                        </div>
+
+                        <!-- Current Liabilities -->
+                        <div>
+                            <h3 class="mb-2">Current Liabilities</h3>
+                            <div class="input-group">
+                                <label>Trade Payables (₹)</label>
+                                <input type="number" id="trade-payables" class="form-input" min="0" step="1000">
+                            </div>
+                            <div class="input-group">
+                                <label>Outstanding Wages (₹)</label>
+                                <input type="number" id="outstanding-wages" class="form-input" min="0" step="1000">
+                            </div>
+                            <div class="input-group">
+                                <label>Outstanding Expenses (₹)</label>
+                                <input type="number" id="outstanding-expenses" class="form-input" min="0" step="1000">
+                            </div>
+                            <div class="input-group">
+                                <label>Short-term Borrowings (₹)</label>
+                                <input type="number" id="short-term-borrowings" class="form-input" min="0" step="1000">
+                            </div>
+                            <div class="input-group">
+                                <label>Other Current Liabilities (₹)</label>
+                                <input type="number" id="other-cl" class="form-input" min="0" step="1000">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Operating Information -->
+                <div class="section">
+                    <h3 class="mb-2">Operating Information</h3>
+                    <div class="input-row">
+                        <div class="input-group">
+                            <label>Annual Raw Material Consumption (₹)</label>
+                            <input type="number" id="annual-rm-consumption" class="form-input" min="0" step="10000">
+                        </div>
+                        <div class="input-group">
+                            <label>Annual Production Cost (₹)</label>
+                            <input type="number" id="annual-production-cost" class="form-input" min="0" step="10000">
+                        </div>
+                        <div class="input-group">
+                            <label>Annual Cost of Goods Sold (₹)</label>
+                            <input type="number" id="annual-cogs" class="form-input" min="0" step="10000">
+                        </div>
+                    </div>
+                    <div class="input-row">
+                        <div class="input-group">
+                            <label>Annual Credit Sales (₹)</label>
+                            <input type="number" id="annual-credit-sales" class="form-input" min="0" step="10000">
+                        </div>
+                        <div class="input-group">
+                            <label>Annual Credit Purchases (₹)</label>
+                            <input type="number" id="annual-credit-purchases" class="form-input" min="0" step="10000">
+                        </div>
+                        <div class="input-group">
+                            <label>Working Days per Year</label>
+                            <input type="number" id="working-days" class="form-input" min="1" max="365" value="365">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Calculate Button -->
+                <div class="section">
+                    <div class="btn-group">
+                        <button id="calculate-wc-btn" class="btn btn-primary">
+                            <i data-lucide="calculator"></i> Calculate Working Capital
+                        </button>
+                        <button id="load-sample-wc" class="btn btn-secondary">
+                            <i data-lucide="download"></i> Load Sample Data
+                        </button>
+                        <button id="reset-wc" class="btn btn-secondary">
+                            <i data-lucide="refresh-cw"></i> Reset
+                        </button>
+                        <button id="export-wc-csv" class="btn btn-secondary">
+                            <i data-lucide="file-text"></i> Export CSV
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Results Section -->
+                <div id="wc-results" style="display: none;">
+                    <!-- KPI Cards -->
+                    <div class="kpi-grid">
+                        <div class="kpi-card">
+                            <div class="kpi-icon"><i data-lucide="trending-up"></i></div>
+                            <div class="kpi-content">
+                                <div class="kpi-label">Gross Working Capital</div>
+                                <div class="kpi-value" id="gwc-value">₹0.00</div>
+                            </div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-icon"><i data-lucide="dollar-sign"></i></div>
+                            <div class="kpi-content">
+                                <div class="kpi-label">Net Working Capital</div>
+                                <div class="kpi-value" id="nwc-value">₹0.00</div>
+                            </div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-icon"><i data-lucide="activity"></i></div>
+                            <div class="kpi-content">
+                                <div class="kpi-label">Current Ratio</div>
+                                <div class="kpi-value" id="current-ratio-value">0.00</div>
+                            </div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-icon"><i data-lucide="clock"></i></div>
+                            <div class="kpi-content">
+                                <div class="kpi-label">Cash Conversion Cycle</div>
+                                <div class="kpi-value" id="ccc-value">0 days</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Detailed Metrics -->
+                    <div class="section">
+                        <h3 class="mb-2">Detailed Metrics</h3>
+                        <div class="kpi-grid">
+                            <div class="kpi-card">
+                                <div class="kpi-content" style="width: 100%;">
+                                    <div class="kpi-label">Raw Material Holding Period</div>
+                                    <div class="kpi-value" id="rm-holding-period">0 days</div>
+                                </div>
+                            </div>
+                            <div class="kpi-card">
+                                <div class="kpi-content" style="width: 100%;">
+                                    <div class="kpi-label">WIP Holding Period</div>
+                                    <div class="kpi-value" id="wip-holding-period">0 days</div>
+                                </div>
+                            </div>
+                            <div class="kpi-card">
+                                <div class="kpi-content" style="width: 100%;">
+                                    <div class="kpi-label">Finished Goods Holding Period</div>
+                                    <div class="kpi-value" id="fg-holding-period">0 days</div>
+                                </div>
+                            </div>
+                            <div class="kpi-card">
+                                <div class="kpi-content" style="width: 100%;">
+                                    <div class="kpi-label">Total Inventory Period</div>
+                                    <div class="kpi-value" id="total-inventory-period">0 days</div>
+                                </div>
+                            </div>
+                            <div class="kpi-card">
+                                <div class="kpi-content" style="width: 100%;">
+                                    <div class="kpi-label">Debtors Collection Period</div>
+                                    <div class="kpi-value" id="debtors-period">0 days</div>
+                                </div>
+                            </div>
+                            <div class="kpi-card">
+                                <div class="kpi-content" style="width: 100%;">
+                                    <div class="kpi-label">Creditors Payment Period</div>
+                                    <div class="kpi-value" id="creditors-period">0 days</div>
+                                </div>
+                            </div>
+                            <div class="kpi-card">
+                                <div class="kpi-content" style="width: 100%;">
+                                    <div class="kpi-label">Operating Cycle</div>
+                                    <div class="kpi-value" id="operating-cycle">0 days</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Recommendations -->
+                    <div class="section">
+                        <h3 class="mb-2">Recommendations</h3>
+                        <div id="wc-recommendations"></div>
+                    </div>
+
+                    <!-- Detailed Metrics Table -->
+                    <div class="section">
+                        <h3 class="mb-2">Working Capital Analysis Summary</h3>
+                        <div class="table-container">
+                            <table class="table">
+                                <thead>
+                                    <tr>
+                                        <th>Metric</th>
+                                        <th class="text-right">Value</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="wc-metrics-table-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Charts -->
+                    <div class="chart-grid">
+                        <div class="section">
+                            <h3 class="mb-2">Current Assets vs Liabilities</h3>
+                            <div class="chart-container">
+                                <canvas id="currentAssetsVsLiabilities"></canvas>
+                            </div>
+                        </div>
+                        <div class="section">
+                            <h3 class="mb-2">Current Assets Composition</h3>
+                            <div class="chart-container">
+                                <canvas id="workingCapitalComponents"></canvas>
+                            </div>
+                        </div>
+                        <div class="section">
+                            <h3 class="mb-2">Operating Cycle Components</h3>
+                            <div class="chart-container">
+                                <canvas id="operatingCycleBreakdown"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- JavaScript Files -->
+    <script src="js/utils.js"></script>
+    <script src="js/charts.js"></script>
+    <script src="js/costOfCapital.js"></script>
+    <script src="js/capitalBudgeting.js"></script>
+    <script src="js/workingCapital.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>

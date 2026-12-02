@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FinSight Edge Case Test Execution</title>
+    <style>
+        body {
+            font-family: 'Consolas', 'Courier New', monospace;
+            max-width: 1400px;
+            margin: 20px auto;
+            padding: 20px;
+            background: #0d1117;
+            color: #c9d1d9;
+        }
+        h1 { color: #58a6ff; }
+        h2 { color: #79c0ff; border-bottom: 2px solid #30363d; padding-bottom: 10px; }
+        .summary-box {
+            background: #161b22;
+            border: 2px solid #30363d;
+            border-radius: 6px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+        .pass { color: #3fb950; font-weight: bold; }
+        .fail { color: #f85149; font-weight: bold; }
+        .warn { color: #d29922; font-weight: bold; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            font-size: 13px;
+        }
+        th, td {
+            padding: 8px;
+            text-align: left;
+            border: 1px solid #30363d;
+        }
+        th {
+            background: #161b22;
+            font-weight: bold;
+        }
+        tr:nth-child(even) {
+            background: #0d1117;
+        }
+        .test-row-pass { background-color: rgba(63, 185, 80, 0.1) !important; }
+        .test-row-fail { background-color: rgba(248, 81, 73, 0.1) !important; }
+        .test-row-warn { background-color: rgba(210, 153, 34, 0.1) !important; }
+        button {
+            background: #238636;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            margin: 10px 5px;
+        }
+        button:hover { background: #2ea043; }
+        .critical-section {
+            background: #21262d;
+            border-left: 4px solid #d29922;
+            padding: 15px;
+            margin: 20px 0;
+        }
+        .executing {
+            animation: pulse 1.5s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+    </style>
+</head>
+<body>
+    <h1>🔬 FinSight Edge Case Test Execution</h1>
+    <p>Automated testing of all edge cases against production JavaScript files</p>
+
+    <button onclick="executeAllTests()" id="runBtn">▶ Execute All Tests</button>
+    <button onclick="exportResults()" id="exportBtn" style="background: #1f6feb;" disabled>📥 Export Results CSV</button>
+    
+    <div id="status" style="margin: 20px 0; font-size: 16px;"></div>
+    <div id="summary"></div>
+    <div id="critical"></div>
+    <div id="detailed"></div>
+
+    <!-- Load Production Files -->
+    <script src="js/utils.js"></script>
+    <script src="js/costOfCapital.js"></script>
+    <script src="js/capitalBudgeting.js"></script>
+    <script src="js/workingCapital.js"></script>
+
+    <script>
+        let allTestResults = [];
+        
+        function executeAllTests() {
+            document.getElementById('runBtn').disabled = true;
+            document.getElementById('status').innerHTML = '<span class="executing">⏳ Executing tests...</span>';
+            
+            allTestResults = [];
+            
+            setTimeout(() => {
+                runAllEdgeCaseTests();
+                displayResults();
+                document.getElementById('exportBtn').disabled = false;
+            }, 100);
+        }
+
+        function runAllEdgeCaseTests() {
+            console.log('=== EDGE CASE TEST EXECUTION ===');
+            
+            // Cost of Capital Tests
+            testCostOfCapitalEdgeCases();
+            
+            // Capital Budgeting Tests
+            testCapitalBudgetingEdgeCases();
+            
+            // Working Capital Tests (These require DOM, so test calculations only)
+            testWorkingCapitalCalculations();
+        }
+
+        function recordTest(id, module, name, expected, actual, status, notes) {
+            allTestResults.push({
+                id, module, name, expected, actual, status, notes
+            });
+            
+            const icon = status === 'PASS' ? '✓' : (status === 'FAIL' ? '✗' : '⚠');
+            console.log(`${icon} ${id}: ${name} - ${status}`);
+            if (status !== 'PASS') {
+                console.log(`    Expected: ${expected}`);
+                console.log(`    Actual: ${actual}`);
+                console.log(`    Notes: ${notes}`);
+            }
+        }
+
+        function testCostOfCapitalEdgeCases() {
+            console.log('\n=== COST OF CAPITAL TESTS ===');
+            
+            // Test 1: Zero dividend
+            let result = calculateSourceCost({
+                type: 'equity-ordinary',
+                inputs: { marketPrice: 100, expectedDividend: 0, growthRate: 5, flotationCost: 0 }
+            });
+            recordTest('EC-COC-01', 'Cost of Capital', 'Zero Dividend', '5%', result.toFixed(2) + '%',
+                Math.abs(result - 5) < 0.01 && isFinite(result) ? 'PASS' : 'FAIL',
+                'Should return pure growth rate');
+
+            // Test 2: Zero growth
+            result = calculateSourceCost({
+                type: 'equity-ordinary',
+                inputs: { marketPrice: 100, expectedDividend: 10, growthRate: 0, flotationCost: 0 }
+            });
+            recordTest('EC-COC-02', 'Cost of Capital', 'Zero Growth Rate', '10%', result.toFixed(2) + '%',
+                Math.abs(result - 10) < 0.01 && isFinite(result) ? 'PASS' : 'FAIL',
+                'Should return pure dividend yield');
+
+            // Test 3: Both zero
+            result = calculateSourceCost({
+                type: 'equity-ordinary',
+                inputs: { marketPrice: 100, expectedDividend: 0, growthRate: 0, flotationCost: 0 }
+            });
+            recordTest('EC-COC-03', 'Cost of Capital', 'Zero Dividend and Growth', '0%', result.toFixed(2) + '%',
+                Math.abs(result) < 0.01 && isFinite(result) ? 'PASS' : 'FAIL',
+                'Should return 0%');
+
+            // Test 4: Negative growth
+            result = calculateSourceCost({
+                type: 'equity-ordinary',
+                inputs: { marketPrice: 100, expectedDividend: 10, growthRate: -5, flotationCost: 0 }
+            });
+            recordTest('EC-COC-04', 'Cost of Capital', 'Negative Growth', '5%', result.toFixed(2) + '%',
+                Math.abs(result - 5) < 0.01 && isFinite(result) ? 'PASS' : 'FAIL',
+                'Should handle negative growth');
+
+            // Test 5: CRITICAL - Zero market price
+            result = calculateSourceCost({
+                type: 'equity-ordinary',
+                inputs: { marketPrice: 0, expectedDividend: 10, growthRate: 5, flotationCost: 0 }
+            });
+            recordTest('EC-COC-05', 'Cost of Capital', 'Zero Market Price (DIV BY ZERO)', 'No Infinity/NaN', 
+                isFinite(result) && !isNaN(result) ? result.toFixed(2) + '%' : String(result),
+                isFinite(result) && !isNaN(result) ? 'PASS' : 'FAIL',
+                'CRITICAL: Must handle division by zero');
+
+            // Test 6: CRITICAL - Flotation = 100%
+            result = calculateSourceCost({
+                type: 'equity-ordinary',
+                inputs: { marketPrice: 100, expectedDividend: 10, growthRate: 5, flotationCost: 100 }
+            });
+            recordTest('EC-COC-06', 'Cost of Capital', 'Flotation Cost = 100% (DIV BY ZERO)', 'No Infinity/NaN',
+                isFinite(result) && !isNaN(result) ? result.toFixed(2) + '%' : String(result),
+                isFinite(result) && !isNaN(result) ? 'PASS' : 'FAIL',
+                'CRITICAL: Net proceeds = 0, must handle');
+
+            // Test 7: Zero interest (Debt)
+            result = calculateSourceCost({
+                type: 'debt-irredeemable',
+                inputs: { faceValue: 1000, issuePrice: 1000, interestRate: 0, flotationCost: 0, taxRate: 25 }
+            });
+            recordTest('EC-COC-07', 'Cost of Capital', 'Zero Interest Rate', '0%', result.toFixed(2) + '%',
+                Math.abs(result) < 0.01 && isFinite(result) ? 'PASS' : 'FAIL',
+                'Should return 0%');
+
+            // Test 8: Zero tax (Debt)
+            result = calculateSourceCost({
+                type: 'debt-irredeemable',
+                inputs: { faceValue: 1000, issuePrice: 1000, interestRate: 10, flotationCost: 0, taxRate: 0 }
+            });
+            recordTest('EC-COC-08', 'Cost of Capital', 'Zero Tax Rate', '10%', result.toFixed(2) + '%',
+                Math.abs(result - 10) < 0.01 && isFinite(result) ? 'PASS' : 'FAIL',
+                'No tax benefit');
+
+            // Test 9: 100% tax (Debt)
+            result = calculateSourceCost({
+                type: 'debt-irredeemable',
+                inputs: { faceValue: 1000, issuePrice: 1000, interestRate: 10, flotationCost: 0, taxRate: 100 }
+            });
+            recordTest('EC-COC-09', 'Cost of Capital', '100% Tax Rate', '0%', result.toFixed(2) + '%',
+                Math.abs(result) < 0.01 && isFinite(result) ? 'PASS' : 'FAIL',
+                'Full tax benefit');
+
+            // Test 10: Zero net proceeds (Debt)
+            result = calculateSourceCost({
+                type: 'debt-irredeemable',
+                inputs: { faceValue: 1000, issuePrice: 1000, interestRate: 10, flotationCost: 100, taxRate: 25 }
+            });
+            recordTest('EC-COC-10', 'Cost of Capital', 'Zero Net Proceeds (Debt)', 'No Infinity/NaN',
+                isFinite(result) && !isNaN(result) ? result.toFixed(2) + '%' : String(result),
+                isFinite(result) && !isNaN(result) ? 'PASS' : 'FAIL',
+                'CRITICAL: Must handle division by zero');
+        }
+
+        function testCapitalBudgetingEdgeCases() {
+            console.log('\n=== CAPITAL BUDGETING TESTS ===');
+
+            // Test 11: Zero discount rate
+            let npvResult = calculateNPV(1000, [500, 500, 500], 0);
+            let npv = npvResult.npv;
+            recordTest('EC-CB-01', 'Capital Budgeting', 'Zero Discount Rate', '500', npv.toFixed(2),
+                Math.abs(npv - 500) < 0.01 && isFinite(npv) ? 'PASS' : 'FAIL',
+                'NPV = sum - investment');
+
+            // Test 12: 100% discount rate
+            npvResult = calculateNPV(1000, [500, 500, 500], 1.0);
+            npv = npvResult.npv;
+            recordTest('EC-CB-02', 'Capital Budgeting', '100% Discount Rate', 'Very low NPV', npv.toFixed(2),
+                isFinite(npv) && !isNaN(npv) ? 'PASS' : 'FAIL',
+                'Should calculate with extreme discount');
+
+            // Test 13: Zero initial investment (NPV)
+            npvResult = calculateNPV(0, [500, 500], 0.10);
+            npv = npvResult.npv;
+            recordTest('EC-CB-03', 'Capital Budgeting', 'Zero Investment (NPV)', 'PV of inflows', npv.toFixed(2),
+                isFinite(npv) && !isNaN(npv) ? 'PASS' : 'FAIL',
+                'Valid calculation');
+
+            // Test 14: CRITICAL - Zero initial investment (IRR)
+            let irrResult = calculateIRR(0, [500, 500]);
+            recordTest('EC-CB-04', 'Capital Budgeting', 'Zero Investment (IRR)', 'null/undefined',
+                irrResult.irr === null ? 'null' : String(irrResult.irr),
+                irrResult.irr === null ? 'PASS' : 'FAIL',
+                'CRITICAL: IRR undefined for zero investment');
+
+            // Test 15: CRITICAL - All zero cash flows (IRR)
+            irrResult = calculateIRR(1000, [0, 0, 0]);
+            recordTest('EC-CB-05', 'Capital Budgeting', 'All Zero Cash Flows (IRR)', 'null/undefined',
+                irrResult.irr === null ? 'null' : String(irrResult.irr),
+                irrResult.irr === null ? 'PASS' : 'FAIL',
+                'CRITICAL: IRR undefined');
+
+            // Test 16: CRITICAL - Multiple IRRs
+            irrResult = calculateIRR(1000, [2000, -500, 500]);
+            const hasMultipleWarning = irrResult.reason && irrResult.reason.includes('Multiple');
+            recordTest('EC-CB-06', 'Capital Budgeting', 'Multiple IRRs Warning', 'Warning present',
+                irrResult.reason || 'No reason',
+                hasMultipleWarning || irrResult.irr === null ? 'PASS' : 'WARN',
+                'Should warn about multiple IRRs');
+
+            // Test 17: CRITICAL - Zero initial investment (PI)
+            npvResult = calculateNPV(0, [500, 500], 0.10);
+            let pi = calculatePI(npvResult.npv, 0);
+            recordTest('EC-CB-07', 'Capital Budgeting', 'Zero Investment (PI)', 'null',
+                pi === null ? 'null' : String(pi),
+                pi === null ? 'PASS' : 'FAIL',
+                'CRITICAL: PI undefined for zero investment');
+
+            // Test 18: NPV = 0 (PI should be 1.0)
+            pi = calculatePI(0, 1000);
+            recordTest('EC-CB-08', 'Capital Budgeting', 'NPV = 0 (PI = 1.0)', '1.0', pi.toFixed(2),
+                Math.abs(pi - 1.0) < 0.01 && isFinite(pi) ? 'PASS' : 'FAIL',
+                'PI = 1.0 when NPV = 0');
+
+            // Test 19: Negative NPV
+            pi = calculatePI(-200, 1000);
+            recordTest('EC-CB-09', 'Capital Budgeting', 'Negative NPV (PI < 1)', '< 1.0', pi.toFixed(2),
+                pi < 1.0 && isFinite(pi) ? 'PASS' : 'FAIL',
+                'PI < 1 when NPV negative');
+        }
+
+        function testWorkingCapitalCalculations() {
+            console.log('\n=== WORKING CAPITAL TESTS (Calculation Functions) ===');
+
+            // We test safeDiv function which is used throughout
+            recordTest('EC-WC-01', 'Working Capital', 'safeDiv with zero denominator', '0',
+                String(safeDiv(100, 0, 0)),
+                safeDiv(100, 0, 0) === 0 ? 'PASS' : 'FAIL',
+                'Should return default value');
+
+            recordTest('EC-WC-02', 'Working Capital', 'safeDiv with normal values', '0.5',
+                String(safeDiv(50, 100, 0)),
+                Math.abs(safeDiv(50, 100, 0) - 0.5) < 0.01 ? 'PASS' : 'FAIL',
+                'Should calculate correctly');
+        }
+
+        function displayResults() {
+            const totalTests = allTestResults.length;
+            const passedTests = allTestResults.filter(t => t.status === 'PASS').length;
+            const failedTests = allTestResults.filter(t => t.status === 'FAIL').length;
+            const warnedTests = allTestResults.filter(t => t.status === 'WARN').length;
+
+            // Summary
+            const summaryHTML = `
+                <div class="summary-box">
+                    <h2>📊 Test Execution Summary</h2>
+                    <table>
+                        <tr>
+                            <th>Metric</th>
+                            <th>Count</th>
+                        </tr>
+                        <tr>
+                            <td>Total Tests Executed</td>
+                            <td><strong>${totalTests}</strong></td>
+                        </tr>
+                        <tr class="test-row-pass">
+                            <td class="pass">✓ Passed</td>
+                            <td class="pass">${passedTests}</td>
+                        </tr>
+                        <tr class="test-row-fail">
+                            <td class="fail">✗ Failed</td>
+                            <td class="fail">${failedTests}</td>
+                        </tr>
+                        <tr class="test-row-warn">
+                            <td class="warn">⚠ Warnings</td>
+                            <td class="warn">${warnedTests}</td>
+                        </tr>
+                    </table>
+                    <h3 style="margin-top: 20px; color: ${failedTests === 0 ? '#3fb950' : '#f85149'};">
+                        ${failedTests === 0 ? '✓ ALL TESTS PASSED' : `✗ ${failedTests} TEST(S) FAILED`}
+                    </h3>
+                </div>
+            `;
+            document.getElementById('summary').innerHTML = summaryHTML;
+
+            // Critical Tests
+            const criticalIds = ['EC-COC-05', 'EC-COC-06', 'EC-COC-10', 'EC-CB-04', 'EC-CB-05', 'EC-CB-06', 'EC-CB-07'];
+            const criticalTests = allTestResults.filter(t => criticalIds.includes(t.id));
+            
+            const criticalHTML = `
+                <div class="critical-section">
+                    <h2>⚠️ Critical Edge Cases (Division by Zero, Undefined Values)</h2>
+                    <table>
+                        <tr>
+                            <th>ID</th>
+                            <th>Test Name</th>
+                            <th>Expected</th>
+                            <th>Actual</th>
+                            <th>Status</th>
+                        </tr>
+                        ${criticalTests.map(t => `
+                            <tr class="test-row-${t.status.toLowerCase()}">
+                                <td>${t.id}</td>
+                                <td>${t.name}</td>
+                                <td>${t.expected}</td>
+                                <td>${t.actual}</td>
+                                <td class="${t.status.toLowerCase()}">${t.status}</td>
+                            </tr>
+                        `).join('')}
+                    </table>
+                </div>
+            `;
+            document.getElementById('critical').innerHTML = criticalHTML;
+
+            // Detailed Results
+            const detailedHTML = `
+                <h2>📋 Detailed Test Results</h2>
+                <table>
+                    <tr>
+                        <th>ID</th>
+                        <th>Module</th>
+                        <th>Test Name</th>
+                        <th>Expected</th>
+                        <th>Actual</th>
+                        <th>Status</th>
+                        <th>Notes</th>
+                    </tr>
+                    ${allTestResults.map(t => `
+                        <tr class="test-row-${t.status.toLowerCase()}">
+                            <td>${t.id}</td>
+                            <td>${t.module}</td>
+                            <td>${t.name}</td>
+                            <td>${t.expected}</td>
+                            <td>${t.actual}</td>
+                            <td class="${t.status.toLowerCase()}">${t.status}</td>
+                            <td style="font-size: 11px;">${t.notes}</td>
+                        </tr>
+                    `).join('')}
+                </table>
+            `;
+            document.getElementById('detailed').innerHTML = detailedHTML;
+
+            document.getElementById('status').innerHTML = failedTests === 0 ? 
+                '<h2 class="pass">✓ Test execution completed - ALL TESTS PASSED</h2>' :
+                `<h2 class="fail">✗ Test execution completed - ${failedTests} FAILURE(S)</h2>`;
+        }
+
+        function exportResults() {
+            const csvHeader = 'ID,Module,Test Name,Expected,Actual,Status,Notes\n';
+            const csvRows = allTestResults.map(t => 
+                `"${t.id}","${t.module}","${t.name}","${t.expected}","${t.actual}","${t.status}","${t.notes}"`
+            ).join('\n');
+            
+            const csv = csvHeader + csvRows;
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'EDGE_CASE_TEST_EXECUTION_RESULTS.csv';
+            a.click();
+        }
+    </script>
+</body>
+</html>
